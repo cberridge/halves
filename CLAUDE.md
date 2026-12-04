@@ -30,9 +30,9 @@ Mention it in your summary whenever the rules change.
 ## Verifying UI changes
 1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself. The demo has no sign-in or sync, so tests that need them are skipped.
 2. GitHub Actions runs the whole suite against the pull request's preview (the `browser-tests` check), and again on `main` before anything goes live. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
-3. The suite doesn't cover everything yet. Serve the app, open `?demo` at a 390×844 viewport, and click through what it misses: the % and exact £ splits, edit, settle up, menu. Check there are no console errors.
+3. The suite doesn't check how things look. Serve the app, open `?demo` at a 390×844 viewport, and look at the screens you changed in light and dark mode. Check there are no console errors.
 
-Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once, or while GitHub Actions is running them. Start every description a test creates with `uniqueDescription()`, because clean-up only deletes those.
+Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once, or while GitHub Actions is running them. Start every description a test creates with `uniqueDescription()`, and date every payment `PAYMENT_DATE` (`settleUp()` does), because clean-up only deletes those.
 
 ## Agent skills
 

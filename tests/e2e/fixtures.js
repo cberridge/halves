@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { credentials, openTestTab, PREFIX } from './test-tab.js';
+import { credentials, openTestTab, PAYMENT_DATE, PREFIX } from './test-tab.js';
 
 export { expect };
 
@@ -44,13 +44,21 @@ export async function balance(page) {
   return /^you owe/i.test(label) ? -pence : pence;
 }
 
-export async function addExpense(page, { description, amount }) {
+/** Adds an expense. `split` is 'By %' or 'Exact £', with `share` as your share. Without it, it's 50 / 50. */
+export async function addExpense(page, { description, amount, split, share, paidByPartner = false }) {
   await page.getByRole('button', { name: 'Add expense' }).click();
   const sheet = page.locator('#entry-sheet');
   await sheet.getByLabel('What for?').fill(description);
   await sheet.getByLabel('Amount').fill(amount);
+  if (paidByPartner) await sheet.locator('#paid-by').getByRole('radio').nth(1).check();
+  if (split) await chooseSplit(sheet, split, share);
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
+}
+
+export async function chooseSplit(sheet, split, share) {
+  await sheet.getByRole('radio', { name: split }).check();
+  await sheet.getByLabel('Your share').fill(share);
 }
 
 export const entryRow = (page, description) => page.locator('.entry', { hasText: description });
@@ -59,4 +67,23 @@ export async function deleteExpense(page, description) {
   await entryRow(page, description).click();
   await page.getByRole('button', { name: 'Delete expense' }).click();
   await expect(page.locator('#entry-sheet')).toBeHidden();
+}
+
+/** The payment a test recorded, found by its date. */
+export const paymentRow = (page) => page.locator('h3.month', { hasText: 'January 2000' }).locator('+ ul .settlement');
+
+/** Settles up for the amount the app suggests, dated so that clean-up recognises the payment. */
+export async function settleUp(page, { suggests }) {
+  await page.getByRole('button', { name: 'Settle up' }).click();
+  const sheet = page.locator('#settle-sheet');
+  await expect(sheet.getByRole('radio', { name: /paid you$/ })).toBeChecked();
+  await expect(sheet.getByLabel('Amount')).toHaveValue(suggests);
+  await sheet.getByLabel('Date').fill(PAYMENT_DATE);
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** Waits for the server to have exactly these entries. Does nothing in the demo, which has no server. */
+export async function expectOnServer(tab, descriptions) {
+  if (tab) await expect.poll(async () => (await tab.descriptions()).sort()).toEqual([...descriptions].sort());
 }
