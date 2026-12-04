@@ -71,9 +71,9 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
 4. Check that the real project matches the config:
    ```bash
    gcloud projects describe halves-27d51 --format='value(name)'                                  # halves
-   gcloud firestore databases describe --database='(default)' --format='value(locationId,type)'  # europe-west2 FIRESTORE_NATIVE
+   gcloud firestore databases describe --database='(default)' --format='value(locationId,type)'  # eur3 FIRESTORE_NATIVE
    ```
-   If not, change `terraform/project.tf` or `region` in `terraform/variables.tf`, never the project. The web app's display name in the Firebase console should be `halves` too.
+   If not, change `terraform/project.tf`, never the project. The web app's display name in the Firebase console should be `halves` too.
 5. Plan with local state, because the state bucket doesn't exist yet:
    ```bash
    cd terraform

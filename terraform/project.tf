@@ -72,7 +72,7 @@ import {
 resource "google_firestore_database" "default" {
   project     = google_project.halves.project_id
   name        = "(default)"
-  location_id = local.region
+  location_id = "eur3" # Europe multi-region; can't be changed
   type        = "FIRESTORE_NATIVE"
 
   lifecycle {
