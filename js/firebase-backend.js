@@ -96,11 +96,24 @@ function forgetDeletes(keys) {
  */
 export function watchEntries(householdId, cb, onError) {
   let entries;
+  // Firestore's hasPendingWrites only clears when the next live update arrives, which can be half a
+  // minute after the server accepted the write. So number the changes, and note the last one accepted.
+  let changes = 0;
+  let accepted = -1;
+  const lastChange = new Map(); // entry ID → number
+  const noteAccepted = () => {
+    const upTo = changes;
+    // This fails if the person signs out first, and then this listener has stopped anyway.
+    waitForPendingWrites(db).then(() => { accepted = Math.max(accepted, upTo); emit(); }, () => {});
+  };
+
+  let stopped = false;
   const emit = () => {
-    if (!entries) return;
+    if (!entries || stopped) return;
     const ids = new Set(entries.map((e) => e.id));
     const deletes = deleteKeys(householdId).map((k) => JSON.parse(localStorage.getItem(k))).filter((e) => !ids.has(e.id));
-    cb([...entries, ...deletes.map((e) => ({ ...e, unsynced: true, deleted: true }))]);
+    const current = entries.map(({ pending, ...e }) => ({ ...e, unsynced: pending && lastChange.get(e.id) > accepted }));
+    cb([...current, ...deletes.map((e) => ({ ...e, unsynced: true, deleted: true }))]);
   };
   emitEntries = emit;
 
@@ -111,16 +124,24 @@ export function watchEntries(householdId, cb, onError) {
 
   // Metadata changes are the only sign that a write has reached the server.
   const unsubscribe = onSnapshot(collection(db, 'households', householdId, 'entries'), { includeMetadataChanges: true }, (snap) => {
-    if (entries && !snap.docChanges({ includeMetadataChanges: true }).length) return;
+    const changed = snap.docChanges({ includeMetadataChanges: true });
+    if (entries && !changed.length) return;
+    const mine = changed.filter((c) => c.doc.metadata.hasPendingWrites && c.type !== 'removed');
+    if (mine.length) {
+      changes += 1;
+      mine.forEach((c) => lastChange.set(c.doc.id, changes));
+      noteAccepted();
+    }
     entries = snap.docs.map((d) => ({
       id: d.id,
       // Until the server sets createdAt, estimate it, so a new entry sorts above older ones.
       ...d.data({ serverTimestamps: 'estimate' }),
-      unsynced: d.metadata.hasPendingWrites,
+      pending: d.metadata.hasPendingWrites,
     }));
     emit();
   }, onError);
   return () => {
+    stopped = true;
     unsubscribe();
     if (emitEntries === emit) emitEntries = () => {};
   };
