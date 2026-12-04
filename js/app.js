@@ -25,6 +25,8 @@ if (params.get('join')) {
   params.delete('join');
   history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}`);
 }
+// Someone with an invite is usually new, so start them on Create account.
+if (sessionStorage.getItem('pendingJoin')) state.authMode = 'signup';
 
 // ---------- Helpers ----------
 const partnerOf = (hh, uid) => hh.members.find((m) => m !== uid);
@@ -545,7 +547,9 @@ async function boot() {
     let currentHid = null;
     unsubHousehold = backend.watchHousehold(user.uid, (hh) => {
       state.household = hh;
-      if (hh?.id !== currentHid) {
+      // Starting or joining a tab shows up here before the server has accepted it. Wait until it has:
+      // the rules would refuse to list entries, and a refused listener never recovers.
+      if (hh?.id !== currentHid && !hh?.pending) {
         unsubEntries();
         currentHid = hh?.id || null;
         if (hh) unsubEntries = backend.watchEntries(hh.id, (entries) => { state.entries = entries; render(); }, (e) => toast(friendlyError(e)));

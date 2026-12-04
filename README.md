@@ -38,7 +38,7 @@ The Firebase config in the repo being public is fine: access is controlled by si
    - **Android:** open it in Chrome → ⋮ menu → **Install app** (or tap the in-app banner)
 
 ## Deploying updates
-1. Change the files and bump `VERSION` in `sw.js` (e.g. `halves-v4`) so installed apps pick up the new version.
+1. Change the files and bump `VERSION` in `sw.js` (e.g. `halves-v5`) so installed apps pick up the new version.
 2. Open a pull request. GitHub Actions posts a preview address on it, which lasts 7 days. **Previews use the real database**, so anything you add there is real.
 3. Merge it. GitHub Actions deploys `main` to the live site.
 4. The app updates the next time it's opened. Sometimes it needs a second open, because the service worker serves the cached copy first.
