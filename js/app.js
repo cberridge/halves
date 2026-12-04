@@ -11,6 +11,7 @@ const state = {
   user: undefined, // undefined = loading, null = signed out
   household: undefined,
   entries: [],
+  showUnsynced: false, // see setEntries
   authMode: 'signin',
   busy: false,
 };
@@ -37,7 +38,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 3500);
 }
 
 function friendlyError(err) {
@@ -56,9 +57,29 @@ function friendlyError(err) {
 
 // Fire-and-forget writes: Firestore updates the UI from its local cache straight away,
 // and the promise only settles once the server confirms (never, while offline).
+// The message waits a moment for that, so it can say whether the other person can see the change yet.
 function write(promise, okMsg) {
-  if (okMsg) toast(okMsg);
-  promise.catch((err) => toast(friendlyError(err)));
+  let said = !okMsg;
+  const say = (msg) => { if (!said) toast(msg); said = true; };
+  promise.then(() => say(okMsg), (err) => { said = true; toast(friendlyError(err)); });
+  setTimeout(() => say('Saved on this phone. Will sync when you’re back online'), syncGrace());
+}
+
+// Online, a write usually reaches the server well within a second. Only call it unsynced after that,
+// or "Not synced" would flash up on every save.
+const syncGrace = () => (navigator.onLine ? 1000 : 0);
+let unsyncedTimer;
+
+function setEntries(entries) {
+  state.entries = entries;
+  if (!entries.some((e) => e.unsynced)) {
+    clearTimeout(unsyncedTimer);
+    unsyncedTimer = undefined;
+    state.showUnsynced = false;
+  } else if (!state.showUnsynced) {
+    unsyncedTimer ??= setTimeout(() => { state.showUnsynced = true; render(); }, syncGrace());
+  }
+  render();
 }
 
 const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
@@ -140,6 +161,9 @@ function mainView() {
   else if (summary.from === me) balanceHtml = `<p class="balance-label">You owe ${esc(nameOf(partner))}</p><p class="balance-amount owe">${formatPence(summary.amount)}</p>`;
   else balanceHtml = `<p class="balance-label">${esc(nameOf(partner))} owes you</p><p class="balance-amount owed">${formatPence(summary.amount)}</p>`;
 
+  const unsynced = state.showUnsynced ? state.entries.filter((e) => e.unsynced).length : 0;
+  if (unsynced) balanceHtml += `<p class="muted small">includes ${unsynced} not yet synced</p>`;
+
   return `
     <header class="topbar">
       <h1>Halves</h1>
@@ -187,7 +211,7 @@ function installHint() {
 
 function historyView() {
   const me = state.user.uid;
-  const sorted = [...state.entries].sort((a, b) =>
+  const sorted = state.entries.filter((e) => !e.deleted || state.showUnsynced).sort((a, b) =>
     b.date.localeCompare(a.date) || (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   if (!sorted.length) {
     return `<div class="empty"><p>No expenses yet.</p><p class="muted small">Tap <strong>Add expense</strong> to record your first one.</p></div>`;
@@ -207,6 +231,11 @@ function historyView() {
   return `${html}</ul>`;
 }
 
+// A deleted entry is only listed until the delete syncs, so it can't be opened.
+const rowAttrs = (e) => `data-action="edit" data-id="${esc(e.id)}" ${e.deleted ? 'disabled' : ''}`;
+const rowTitle = (e, html) => `<strong>${e.deleted ? `<del>${html}</del>` : html}</strong>`;
+const unsyncedTag = (e) => (e.unsynced && state.showUnsynced ? '<span class="tag">Not synced</span>' : '');
+
 function expenseRow(e, me) {
   const iPaid = e.paidBy === me;
   const partnerShare = Object.entries(e.shares).filter(([u]) => u !== me).reduce((s, [, v]) => s + v, 0);
@@ -216,9 +245,9 @@ function expenseRow(e, me) {
     ? `<span class="muted small">no balance</span>`
     : `<span class="small ${iPaid ? 'owed' : 'owe'}">${iPaid ? 'you lent' : 'you borrowed'}</span><strong class="${iPaid ? 'owed' : 'owe'}">${formatPence(net)}</strong>`;
   return `
-    <li><button class="entry" data-action="edit" data-id="${esc(e.id)}">
+    <li><button class="entry" ${rowAttrs(e)}>
       <span class="date">${dayFmt.format(parseDate(e.date)).replace(' ', '<br>')}</span>
-      <span class="what"><strong>${esc(e.description)}</strong><span class="muted small">${iPaid ? 'You' : esc(nameOf(e.paidBy))} paid ${formatPence(e.amount)}${splitLabel(e)}</span></span>
+      <span class="what">${rowTitle(e, esc(e.description))}<span class="muted small">${iPaid ? 'You' : esc(nameOf(e.paidBy))} paid ${formatPence(e.amount)}${splitLabel(e)}</span>${unsyncedTag(e)}</span>
       <span class="net">${right}</span>
     </button></li>`;
 }
@@ -232,9 +261,9 @@ function splitLabel(e) {
 function settlementRow(e, me) {
   const to = Object.keys(e.shares)[0];
   return `
-    <li><button class="entry settlement" data-action="edit" data-id="${esc(e.id)}">
+    <li><button class="entry settlement" ${rowAttrs(e)}>
       <span class="date">${dayFmt.format(parseDate(e.date)).replace(' ', '<br>')}</span>
-      <span class="what"><strong>${esc(nameOf(e.paidBy))} paid ${esc(to === me ? 'you' : nameOf(to))}</strong><span class="muted small">Payment</span></span>
+      <span class="what">${rowTitle(e, `${esc(nameOf(e.paidBy))} paid ${esc(to === me ? 'you' : nameOf(to))}`)}<span class="muted small">Payment</span>${unsyncedTag(e)}</span>
       <span class="net"><strong>${formatPence(e.amount)}</strong></span>
     </button></li>`;
 }
@@ -348,7 +377,7 @@ entryForm.addEventListener('submit', (ev) => {
 });
 $('#delete-entry').addEventListener('click', () => {
   if (!editingId || !confirm('Delete this expense?')) return;
-  write(backend.deleteEntry(state.household.id, editingId), 'Expense deleted');
+  write(backend.deleteEntry(state.household.id, state.entries.find((e) => e.id === editingId)), 'Expense deleted');
   entrySheet.close();
 });
 
@@ -389,7 +418,7 @@ settleForm.addEventListener('submit', (ev) => {
 });
 $('#delete-settlement').addEventListener('click', () => {
   if (!editingSettlementId || !confirm('Delete this payment?')) return;
-  write(backend.deleteEntry(state.household.id, editingSettlementId), 'Payment deleted');
+  write(backend.deleteEntry(state.household.id, state.entries.find((e) => e.id === editingSettlementId)), 'Payment deleted');
   settleSheet.close();
 });
 
@@ -414,7 +443,7 @@ function exportCsv() {
   const partner = partnerOf(state.household, me);
   const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const rows = [['Date', 'Type', 'Description', 'Amount', 'Paid by', `${nameOf(me)} share`, `${nameOf(partner)} share`]];
-  for (const e of [...state.entries].sort((a, b) => a.date.localeCompare(b.date))) {
+  for (const e of state.entries.filter((e) => !e.deleted).sort((a, b) => a.date.localeCompare(b.date))) {
     rows.push([e.date, e.kind, e.description, (e.amount / 100).toFixed(2), state.household.names[e.paidBy] || '',
       ((e.shares[me] || 0) / 100).toFixed(2), ((e.shares[partner] || 0) / 100).toFixed(2)]);
   }
@@ -540,8 +569,7 @@ async function boot() {
     unsubHousehold(); unsubEntries();
     state.user = user;
     state.household = undefined;
-    state.entries = [];
-    render();
+    setEntries([]);
     if (!user) return;
 
     let currentHid = null;
@@ -552,7 +580,7 @@ async function boot() {
       if (hh?.id !== currentHid && !hh?.pending) {
         unsubEntries();
         currentHid = hh?.id || null;
-        if (hh) unsubEntries = backend.watchEntries(hh.id, (entries) => { state.entries = entries; render(); }, (e) => toast(friendlyError(e)));
+        if (hh) unsubEntries = backend.watchEntries(hh.id, setEntries, (e) => toast(friendlyError(e)));
       }
       render();
     }, (e) => toast(friendlyError(e)));

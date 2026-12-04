@@ -13,7 +13,7 @@ const {
 const {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
-  serverTimestamp, arrayUnion,
+  serverTimestamp, arrayUnion, waitForPendingWrites,
 } = await import(`${CDN}/firebase-firestore.js`);
 
 const app = initializeApp(firebaseConfig);
@@ -79,10 +79,51 @@ export async function joinHousehold(code, user) {
   return ref.id;
 }
 
+// Firestore drops a deleted entry from its results before the server knows, so unsynced deletes are
+// kept here. They're in localStorage because Firestore's own queue also survives closing the app.
+const deletesPrefix = (householdId) => `unsyncedDelete:${auth.currentUser.uid}:${householdId}:`;
+const deleteKeys = (householdId) => Object.keys(localStorage).filter((k) => k.startsWith(deletesPrefix(householdId)));
+let emitEntries = () => {};
+
+function forgetDeletes(keys) {
+  keys.forEach((k) => localStorage.removeItem(k));
+  emitEntries();
+}
+
+/**
+ * Calls cb(entries) whenever they change. An entry has `unsynced: true` until the server has this
+ * device's latest change to it. An unsynced delete is still listed, with `deleted: true` as well.
+ */
 export function watchEntries(householdId, cb, onError) {
-  return onSnapshot(collection(db, 'households', householdId, 'entries'), (snap) => {
-    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  let entries;
+  const emit = () => {
+    if (!entries) return;
+    const ids = new Set(entries.map((e) => e.id));
+    const deletes = deleteKeys(householdId).map((k) => JSON.parse(localStorage.getItem(k))).filter((e) => !ids.has(e.id));
+    cb([...entries, ...deletes.map((e) => ({ ...e, unsynced: true, deleted: true }))]);
+  };
+  emitEntries = emit;
+
+  // Deletes left over from the last time the app was open.
+  const leftOver = deleteKeys(householdId);
+  // This fails if the person signs out first. The deletes are then still waiting next time.
+  if (leftOver.length) waitForPendingWrites(db).then(() => forgetDeletes(leftOver), () => {});
+
+  // Metadata changes are the only sign that a write has reached the server.
+  const unsubscribe = onSnapshot(collection(db, 'households', householdId, 'entries'), { includeMetadataChanges: true }, (snap) => {
+    if (entries && !snap.docChanges({ includeMetadataChanges: true }).length) return;
+    entries = snap.docs.map((d) => ({
+      id: d.id,
+      // Until the server sets createdAt, estimate it, so a new entry sorts above older ones.
+      ...d.data({ serverTimestamps: 'estimate' }),
+      unsynced: d.metadata.hasPendingWrites,
+    }));
+    emit();
   }, onError);
+  return () => {
+    unsubscribe();
+    if (emitEntries === emit) emitEntries = () => {};
+  };
 }
 
 /**
@@ -98,6 +139,8 @@ export function saveEntry(householdId, entry, user) {
   return setDoc(ref, { ...data, createdBy: user.uid, createdAt: serverTimestamp() });
 }
 
-export function deleteEntry(householdId, id) {
-  return deleteDoc(doc(db, 'households', householdId, 'entries', id));
+export function deleteEntry(householdId, entry) {
+  const key = deletesPrefix(householdId) + entry.id;
+  localStorage.setItem(key, JSON.stringify(entry));
+  return deleteDoc(doc(db, 'households', householdId, 'entries', entry.id)).finally(() => forgetDeletes([key]));
 }

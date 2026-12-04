@@ -1,5 +1,6 @@
 // In-memory backend with the same API as firebase-backend.js.
 // Open the app with ?demo to use it: handy for UI work without touching real data.
+// To see unsynced entries, go offline in the browser's dev tools. They sync when you're back online.
 const me = { uid: 'demo-me', name: 'You', email: 'you@example.com' };
 const partner = { uid: 'demo-partner', name: 'Sam' };
 
@@ -19,6 +20,9 @@ const entrySubs = new Set();
 let user = me;
 let nextId = 100;
 
+// Stands in for the server: resolves straight away, or once the browser is back online.
+const synced = () => (navigator.onLine ? Promise.resolve() : new Promise((done) => addEventListener('online', done, { once: true })));
+
 const emitEntries = () => entrySubs.forEach((cb) => cb(entries.map((e) => ({ ...e }))));
 
 export function watchAuth(cb) { authSubs.add(cb); setTimeout(() => cb(user), 0); return () => authSubs.delete(cb); }
@@ -32,9 +36,19 @@ export async function joinHousehold() { return household.id; }
 export function watchEntries(hid, cb) { entrySubs.add(cb); setTimeout(emitEntries, 0); return () => entrySubs.delete(cb); }
 
 export async function saveEntry(hid, entry, u) {
-  if (entry.id) entries = entries.map((e) => (e.id === entry.id ? { ...e, ...entry } : e));
-  else entries = [...entries, { ...entry, id: `e${nextId++}`, createdBy: u.uid }];
+  const id = entry.id || `e${nextId++}`;
+  const saved = { createdBy: u.uid, ...entries.find((e) => e.id === id), ...entry, id, unsynced: true };
+  entries = [...entries.filter((e) => e.id !== id), saved];
+  emitEntries();
+  await synced();
+  entries = entries.map((e) => (e === saved ? { ...e, unsynced: false } : e));
   emitEntries();
 }
 
-export async function deleteEntry(hid, id) { entries = entries.filter((e) => e.id !== id); emitEntries(); }
+export async function deleteEntry(hid, { id }) {
+  entries = entries.map((e) => (e.id === id ? { ...e, unsynced: true, deleted: true } : e));
+  emitEntries();
+  await synced();
+  entries = entries.filter((e) => e.id !== id);
+  emitEntries();
+}
