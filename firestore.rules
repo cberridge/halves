@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Paste into Firebase console → Firestore Database → Rules, then Publish.
+// Terraform publishes this file when a change to it merges to main. Don't publish it from the console.
 // Model: households/{hid} holds exactly two members; entries live under it.
 // The household ID doubles as the invite code, so it's readable by any signed-in user who knows it.
 service cloud.firestore {

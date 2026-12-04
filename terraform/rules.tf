@@ -1,8 +1,3 @@
-import {
-  to = google_firebaserules_ruleset.firestore
-  id = "projects/${local.project_id}/rulesets/3d098774-bafb-4051-9de1-e0451ae0721a"
-}
-
 # Rulesets can't be edited, so a change to firestore.rules uploads a new one.
 # Uploading compiles the rules, so broken ones fail here, before they go live.
 resource "google_firebaserules_ruleset" "firestore" {
