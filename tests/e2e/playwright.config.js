@@ -10,7 +10,8 @@ if (existsSync(`${root}.env.test`)) process.loadEnvFile(`${root}.env.test`);
 
 // BASE_URL can be a preview address or http://localhost:8000/?demo.
 const baseURL = process.env.BASE_URL || 'https://halves-27d51.web.app/';
-const local = ['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname);
+const { hostname, port } = new URL(baseURL);
+const local = ['localhost', '127.0.0.1'].includes(hostname);
 
 export default defineConfig({
   testDir: '.',
@@ -28,5 +29,13 @@ export default defineConfig({
     // A trace would record the test users' passwords.
     trace: 'off',
   },
-  webServer: local ? { command: 'npm run serve', cwd: root, url: new URL('/', baseURL).href, reuseExistingServer: true, stderr: 'ignore' } : undefined,
+  webServer: local ? {
+    command: 'npm run serve',
+    cwd: root,
+    env: { PORT: port || '80' },
+    url: new URL('/', baseURL).href,
+    // A server that's already there could be serving another worktree's code, so fail instead.
+    reuseExistingServer: false,
+    stderr: 'ignore',
+  } : undefined,
 });

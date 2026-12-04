@@ -162,6 +162,8 @@ BASE_URL=https://<preview address> npm run test:e2e       # a pull request's pre
 BASE_URL='http://localhost:8000/?demo' npm run test:e2e   # your working copy, with no Firebase
 ```
 
+A local run starts its own server, on the port in `BASE_URL`. If that port is in use, for example by `npm run serve`, it stops with an error rather than test whatever is there. Use another port, such as `http://localhost:8001/?demo`. To choose the port for `npm run serve`, use `PORT=8001 npm run serve`.
+
 Tests against live and previews sign in as the test users, and delete what they add. They share one test Tab, so don't run two at once. Runs in GitHub Actions queue for each other, but they don't know about runs on your machine. Playwright is only for testing: the app itself still has no npm dependencies.
 
 ## Project layout
