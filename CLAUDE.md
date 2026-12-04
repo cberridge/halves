@@ -15,7 +15,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - **Relative paths only** (`./sw.js`, `icons/…`), so the app works unchanged on the live site, on preview channels and on localhost.
 - **Writes are fire-and-forget.** Firestore resolves writes only when the server acks them (never while offline). Don't `await` `saveEntry` or `deleteEntry` before closing a sheet. Use the `write()` helper in app.js.
 - **Escape user text** with `esc()` whenever it's interpolated into HTML.
-- When you change any file that's cached, **bump `VERSION` in `sw.js`**, and add new shell files to `SHELL`.
+- **Add new shell files to `SHELL` in `sw.js`.** Leave `VERSION` there alone: the deploy sets it from the commit, so every release reaches phones.
 - Firebase SDK version is pinned in `firebase-backend.js` (`FB_VERSION`). Upgrade it deliberately and test sign-in, offline add, and sync.
 - Keep the UI mobile-first: 48px minimum tap targets, 16px inputs (stops iOS zooming), and safe-area insets. Check light and dark mode.
 - UK English in UI copy, GBP, `en-GB` dates.
