@@ -7,11 +7,12 @@ const partner = { uid: 'demo-partner', name: 'Sam' };
 let household = { id: 'DEMO-CODE', members: [me.uid, partner.uid], names: { [me.uid]: me.name, [partner.uid]: partner.name } };
 const today = new Date();
 const iso = (daysAgo) => new Date(today.getTime() - daysAgo * 864e5).toISOString().slice(0, 10);
+const stamp = (daysAgo = 0) => { const ms = Date.now() - daysAgo * 864e5; return { seconds: Math.floor(ms / 1000), nanoseconds: (ms % 1000) * 1e6 }; };
 let entries = [
-  { id: 'e1', kind: 'expense', description: 'Weekly shop', amount: 8640, paidBy: me.uid, shares: { [me.uid]: 4320, [partner.uid]: 4320 }, split: { type: 'equal' }, date: iso(1) },
-  { id: 'e2', kind: 'expense', description: 'Pizza night', amount: 3150, paidBy: partner.uid, shares: { [me.uid]: 1575, [partner.uid]: 1575 }, split: { type: 'equal' }, date: iso(3) },
-  { id: 'e3', kind: 'expense', description: 'Electricity', amount: 12000, paidBy: me.uid, shares: { [me.uid]: 7200, [partner.uid]: 4800 }, split: { type: 'percent', percent: 60, uid: me.uid }, date: iso(12) },
-  { id: 'e4', kind: 'settlement', description: 'Settle up', amount: 2000, paidBy: partner.uid, shares: { [me.uid]: 2000 }, date: iso(40) },
+  { id: 'e1', kind: 'expense', description: 'Weekly shop', amount: 8640, paidBy: me.uid, shares: { [me.uid]: 4320, [partner.uid]: 4320 }, split: { type: 'equal' }, date: iso(1), createdAt: stamp(1) },
+  { id: 'e2', kind: 'expense', description: 'Pizza night', amount: 3150, paidBy: partner.uid, shares: { [me.uid]: 1575, [partner.uid]: 1575 }, split: { type: 'equal' }, date: iso(3), createdAt: stamp(3) },
+  { id: 'e3', kind: 'expense', description: 'Electricity', amount: 12000, paidBy: me.uid, shares: { [me.uid]: 7200, [partner.uid]: 4800 }, split: { type: 'percent', percent: 60, uid: me.uid }, date: iso(12), createdAt: stamp(12) },
+  { id: 'e4', kind: 'settlement', description: 'Settle up', amount: 2000, paidBy: partner.uid, shares: { [me.uid]: 2000 }, date: iso(40), createdAt: stamp(40) },
 ];
 
 const authSubs = new Set();
@@ -37,11 +38,11 @@ export function watchEntries(hid, cb) { entrySubs.add(cb); setTimeout(emitEntrie
 
 export async function saveEntry(hid, entry, u) {
   const id = entry.id || `e${nextId++}`;
-  const saved = { createdBy: u.uid, ...entries.find((e) => e.id === id), ...entry, id, unsynced: true };
+  const saved = { createdBy: u.uid, createdAt: null, addedAt: stamp(), ...entries.find((e) => e.id === id), ...entry, id, unsynced: true };
   entries = [...entries.filter((e) => e.id !== id), saved];
   emitEntries();
   await synced();
-  entries = entries.map((e) => (e === saved ? { ...e, unsynced: false } : e));
+  entries = entries.map((e) => (e === saved ? { ...e, createdAt: e.createdAt ?? stamp(), unsynced: false } : e));
   emitEntries();
 }
 

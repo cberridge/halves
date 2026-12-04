@@ -112,12 +112,12 @@ export function watchEntries(householdId, cb, onError) {
   // Metadata changes are the only sign that a write has reached the server.
   const unsubscribe = onSnapshot(collection(db, 'households', householdId, 'entries'), { includeMetadataChanges: true }, (snap) => {
     if (entries && !snap.docChanges({ includeMetadataChanges: true }).length) return;
-    entries = snap.docs.map((d) => ({
-      id: d.id,
-      // Until the server sets createdAt, estimate it, so a new entry sorts above older ones.
-      ...d.data({ serverTimestamps: 'estimate' }),
-      unsynced: d.metadata.hasPendingWrites,
-    }));
+    entries = snap.docs.map((d) => {
+      const entry = { id: d.id, ...d.data(), unsynced: d.metadata.hasPendingWrites };
+      // The server hasn't set createdAt yet, so use this phone's time to order new entries.
+      if (!entry.createdAt) entry.addedAt = d.data({ serverTimestamps: 'estimate' }).createdAt;
+      return entry;
+    });
     emit();
   }, onError);
   return () => {
