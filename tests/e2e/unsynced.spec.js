@@ -53,10 +53,14 @@ test('a payment recorded offline shows as not synced until it syncs', async ({ p
   const description = uniqueDescription('flights');
   await openApp(page, { demo });
   const owed = (await balance(page)) + 1500;
+  // Added offline because the tag clearing shows that the phone knows it's synced. The server having
+  // it isn't enough: going offline before the phone hears back would leave it counted as unsynced.
+  await context.setOffline(true);
   await addExpense(page, { description, amount: '30' });
-  await expect(page.locator('#toast')).toHaveText('Expense added');
+  await expect(note(page)).toHaveText('includes 1 not yet synced');
+  await context.setOffline(false);
+  await expectAllSynced(page);
   await expect.poll(() => balance(page)).toBe(owed);
-  await expectOnServer(tab, [description]);
 
   await context.setOffline(true);
   await settleUp(page, { suggests: (owed / 100).toFixed(2) });
@@ -70,6 +74,7 @@ test('a payment recorded offline shows as not synced until it syncs', async ({ p
 
   await paymentRow(page).click();
   await page.getByRole('button', { name: 'Delete payment' }).click();
+  await expect(page.locator('#toast')).toHaveText('Payment deleted');
   await expect(paymentRow(page)).toHaveCount(0);
   await deleteExpense(page, description);
   await expect(entryRow(page, description)).toHaveCount(0);
