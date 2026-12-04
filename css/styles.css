@@ -50,6 +50,15 @@ body {
   min-height: 100dvh;
 }
 
+/* Takes up space at the top, rather than floating, so it never covers anything that can't be scrolled clear. */
+#offline-banner {
+  position: sticky; top: 0; z-index: 5;
+  padding: calc(env(safe-area-inset-top) + 10px) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  background: var(--surface-2); border-bottom: 1px solid var(--border);
+  text-align: center; font-size: 0.9rem; font-weight: 600;
+}
+#offline-banner:not([hidden]) + #app { padding-top: 12px; } /* the banner has the safe-area inset */
+
 h1, h2, h3 { margin: 0; line-height: 1.2; }
 h1 { font-size: 1.6rem; letter-spacing: -0.02em; }
 h2 { font-size: 1.1rem; }
