@@ -1,0 +1,64 @@
+name: Hosting
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  FIREBASE: npx --yes firebase-tools@15.38.1 --project halves-27d51 --non-interactive
+  WIF_PROVIDER: projects/110183822196/locations/global/workloadIdentityPools/github/providers/github
+  DEPLOY_ACCOUNT: hosting-deploy@halves-27d51.iam.gserviceaccount.com
+
+jobs:
+  preview:
+    # Pull requests from forks can't sign in, so skip them.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud without a key
+      pull-requests: write # post the preview address
+    concurrency:
+      group: hosting-pr-${{ github.event.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_ACCOUNT }}
+      # Terraform owns the Auth domain list, so the CLI mustn't add previews to
+      # it. Email/password sign-in doesn't need them there.
+      - name: Deploy to a preview channel
+        id: deploy
+        run: |
+          set -o pipefail
+          $FIREBASE hosting:channel:deploy "pr-${{ github.event.number }}" --expires 7d --no-authorized-domains --json | tee deploy.json
+          url="$(jq -er '.result["halves-27d51"].url' deploy.json)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Post the address on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          gh pr comment "${{ github.event.number }}" --edit-last --create-if-none \
+            --body "Preview of ${{ github.event.pull_request.head.sha }}: $URL (expires after 7 days). It uses the real database."
+
+  live:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud without a key
+    concurrency:
+      group: hosting-live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_ACCOUNT }}
+      # Only Hosting: Terraform deploys the rules.
+      - run: $FIREBASE deploy --only hosting --message "$GITHUB_SHA"

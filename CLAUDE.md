@@ -1,6 +1,6 @@
 # Halves: notes for Claude Code
 
-Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules with **no build step and no npm runtime dependencies**. It uses Firebase Auth (email/password) and Firestore, and is hosted on GitHub Pages under a sub-path (`/halves/`).
+Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules with **no build step and no npm runtime dependencies**. It uses Firebase Auth (email/password) and Firestore, and is hosted on Firebase Hosting at <https://halves-27d51.web.app>. Merging to `main` deploys it, and every pull request gets a preview address that uses the real database.
 
 ## Commands
 - `npm test`: unit tests for `js/money.js` (Node's built-in test runner)
@@ -11,7 +11,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - **Money is always integer pence.** Parse user input with `parsePence`, display with `formatPence`, and never do float arithmetic on pounds. All split and balance maths lives in `js/money.js` as pure functions with tests. Add a test for every behaviour change there.
 - **Shares must add up to the amount exactly.** `firestore.rules` enforces this server-side, so any new entry shape has to be reflected in `validEntry()` in the rules.
 - **The backend interface is shared.** `firebase-backend.js` and `demo-backend.js` export the same functions. If you add one to one file, add it to the other.
-- **Relative paths only** (`./sw.js`, `icons/…`), because the app is served from a GitHub Pages sub-path.
+- **Relative paths only** (`./sw.js`, `icons/…`), so the app works unchanged on the live site, on preview channels and on localhost.
 - **Writes are fire-and-forget.** Firestore resolves writes only when the server acks them (never while offline). Don't `await` `saveEntry` or `deleteEntry` before closing a sheet. Use the `write()` helper in app.js.
 - **Escape user text** with `esc()` whenever it's interpolated into HTML.
 - When you change any file that's cached, **bump `VERSION` in `sw.js`**, and add new shell files to `SHELL`.
