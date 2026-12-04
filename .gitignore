@@ -9,3 +9,4 @@ node_modules/
 backend_override.tf
 gha-creds-*.json
 firebase-debug*.log
+.env*

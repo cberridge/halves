@@ -9,6 +9,7 @@
       "*.md",
       "*.rules",
       "docs/**",
+      "scripts/**",
       "terraform/**",
       "tests/**"
     ],
