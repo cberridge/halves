@@ -19,7 +19,7 @@ Try it without any setup: run `npm run serve` and open <http://localhost:8000/?d
 1. Go to <https://console.firebase.google.com> → **Add project**. Name it e.g. `halves`. You don't need Google Analytics.
 2. **Build → Authentication → Get started → Sign-in method → Email/Password → Enable → Save.**
 3. **Build → Firestore Database → Create database.** Pick a location in Europe, e.g. `europe-west2` (London). You can't change this later. Start in **production mode**.
-4. In Firestore, open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules), and click **Publish**.
+4. Leave the Firestore **Rules** tab alone. Production mode blocks all access until Terraform publishes [`firestore.rules`](firestore.rules) (see [Infrastructure](#infrastructure)).
 5. **Project settings** (the cog) → **Your apps** → click the **`</>`** (Web) icon → register an app called `halves`. You don't need Firebase Hosting.
    Copy the `firebaseConfig` values it shows into [`js/config.js`](js/config.js).
 
@@ -50,6 +50,8 @@ Two people splitting bills will use a tiny fraction of Firebase's free quota. Th
 
 ## Infrastructure
 The `halves-27d51` project is managed by Terraform, in [`terraform/`](terraform). [ADR 0001](docs/adr/0001-terraform-owns-all-infrastructure.md) explains why. To change it, open a pull request: GitHub Actions runs `terraform plan`, and merging to `main` runs `terraform apply`.
+
+This includes the Firestore rules: merging a change to `firestore.rules` makes it live. Don't publish rules from the Firebase console or with `firebase deploy`.
 
 Grants on the billing account are the exception. CI can read them but not change them, so apply those locally.
 
@@ -82,7 +84,7 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
    terraform init
    terraform plan -out=bootstrap.tfplan
    ```
-   Expect **4 to import and 0 to destroy**, with the rest to add. Stop if it wants to destroy or replace anything, or change an imported resource in a way you don't expect.
+   Expect only existing resources to be imported and **0 to destroy**, with the rest to add. Stop if it wants to destroy or replace anything, or change an imported resource in a way you don't expect.
 6. Apply that plan, then move the state into the new bucket:
    ```bash
    terraform apply bootstrap.tfplan
@@ -108,7 +110,7 @@ js/firebase-backend.js   Auth and Firestore (SDK loaded from Google's CDN)
 js/demo-backend.js       In-memory fake backend, used with ?demo
 js/config.js             Your Firebase config
 sw.js                    Service worker (offline app shell)
-firestore.rules          Security rules: paste into the Firebase console
+firestore.rules          Security rules, published by Terraform on merge
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 tests/money.test.js      Run with `npm test` (Node 18+)
 docs/SPEC.md             Product spec and roadmap

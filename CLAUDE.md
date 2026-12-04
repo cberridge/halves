@@ -20,7 +20,11 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - UK English in UI copy, GBP, `en-GB` dates.
 
 ## Changing Firestore rules
-Rules live in `firestore.rules` and are deployed by pasting them into the Firebase console (or `firebase deploy --only firestore:rules` if the Firebase CLI is set up). Mention it in your summary whenever the rules change, because the user has to publish them.
+Rules live in `firestore.rules`, and Terraform deploys them (`terraform/rules.tf`) when a pull request merges to `main`. Never publish them with `firebase deploy` or by pasting them into the console: Terraform wouldn't notice, and the live rules would stop matching the repo (ADR 0001).
+
+**A rules change must keep working with the app that's live now.** Preview and live share one Firestore and one set of rules, and the rules go live as soon as the pull request merges. Phones can also still be running an older cached version. To tighten a rule, first ship the app change that stops relying on it.
+
+Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
 Serve the app, open `?demo` at a 390×844 viewport, and click through: add expense (each split type), edit, delete, settle up, menu. Check there are no console errors.
