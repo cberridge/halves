@@ -109,6 +109,22 @@ It creates the users and their Tab, then saves their emails and passwords in two
 
 Running it again skips anything that already exists.
 
+## Browser tests
+[Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once:
+```bash
+npm install
+npx playwright install --with-deps chromium   # asks for your password, to install system libraries
+```
+
+Then:
+```bash
+npm run test:e2e                                          # the live site
+BASE_URL=https://<preview address> npm run test:e2e       # a pull request's preview
+BASE_URL='http://localhost:8000/?demo' npm run test:e2e   # your working copy, with no Firebase
+```
+
+Tests against live and previews sign in as the test users, and delete what they add. They share one test Tab, so don't run two at once. Playwright is only for testing: the app itself still has no npm dependencies.
+
 ## Project layout
 ```
 index.html               App shell plus the sheets for adding expenses and settling up
@@ -123,6 +139,7 @@ firestore.rules          Security rules, published by Terraform on merge
 firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 scripts/                 One-off scripts, such as setting up the test accounts
+tests/e2e/               Browser tests: run with `npm run test:e2e`
 tests/money.test.js      Run with `npm test` (Node 18+)
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo

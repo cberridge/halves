@@ -4,6 +4,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 
 ## Commands
 - `npm test`: unit tests for `js/money.js` (Node's built-in test runner)
+- `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
 - `npm run serve`: serve on http://localhost:8000
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.
 
@@ -27,4 +28,8 @@ Rules live in `firestore.rules`, and Terraform deploys them (`terraform/rules.tf
 Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
-Serve the app, open `?demo` at a 390×844 viewport, and click through: add expense (each split type), edit, delete, settle up, menu. Check there are no console errors.
+1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself. The demo has no sign-in or sync, so tests that need them are skipped.
+2. Once the pull request has a preview address, run the whole suite against it: `BASE_URL=<preview address> npm run test:e2e`. After merging, `npm run test:e2e` checks the live site.
+3. The suite doesn't cover everything yet. Serve the app, open `?demo` at a 390×844 viewport, and click through what it misses: the % and exact £ splits, edit, settle up, menu. Check there are no console errors.
+
+Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once. Start every description a test creates with `uniqueDescription()`, because clean-up only deletes those.
