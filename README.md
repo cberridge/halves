@@ -95,6 +95,20 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
    ```
 8. Open the pull request, check that its plan says "No changes", and merge it.
 
+## Test accounts
+The automated browser tests sign in as two test users, who share a test Tab in the real Firebase project. The Firestore rules stop any Tab from seeing another, so test data can't touch real Tabs.
+
+To set them up, sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`) and run:
+```bash
+npm run seed:test
+```
+
+It creates the users and their Tab, then saves their emails and passwords in two places:
+- **GitHub Actions secrets**, called `TEST_USER_A_EMAIL`, `TEST_USER_A_PASSWORD`, `TEST_USER_B_EMAIL` and `TEST_USER_B_PASSWORD`.
+- **`.env.test`** on your machine. Git ignores it. **Keep it:** GitHub secrets can't be read back, so it's the only readable copy.
+
+Running it again skips anything that already exists.
+
 ## Project layout
 ```
 index.html               App shell plus the sheets for adding expenses and settling up
@@ -108,6 +122,7 @@ sw.js                    Service worker (offline app shell)
 firestore.rules          Security rules, published by Terraform on merge
 firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
+scripts/                 One-off scripts, such as setting up the test accounts
 tests/money.test.js      Run with `npm test` (Node 18+)
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo
