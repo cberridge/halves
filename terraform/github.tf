@@ -51,6 +51,7 @@ resource "google_service_account_iam_member" "plan_from_repo" {
 resource "google_project_iam_member" "plan" {
   for_each = toset([
     "roles/viewer",
+    "roles/firebaserules.viewer",
     "roles/iam.securityReviewer",
     "roles/serviceusage.serviceUsageConsumer",
   ])
