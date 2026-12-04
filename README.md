@@ -25,28 +25,23 @@ Try it without any setup: run `npm run serve` and open <http://localhost:8000/?d
 
 Two people splitting bills will use a tiny fraction of Firebase's free quota. The app itself runs on the free Spark plan. Managing it with Terraform (see [Infrastructure](#infrastructure)) needs the pay-as-you-go Blaze plan, with an expected cost of about £0.
 
-### 2. Put it on GitHub Pages
-1. Create a new GitHub repository, e.g. `halves`. It can be private if you have GitHub Pro; on a free account Pages needs a public repo. The Firebase config being public is fine: access is controlled by sign-in and the security rules.
-2. From this folder, push it:
-   ```bash
-   git init -b main && git add -A && git commit -m "Halves v1"
-   git remote add origin git@github.com:cberridge/halves.git
-   git push -u origin main
-   ```
-3. On GitHub, go to **Settings → Pages**, set **Source: Deploy from a branch**, **Branch: `main` / `(root)`**, and save. After a minute it's live at `https://<you>.github.io/halves/`.
-4. Back in Firebase: **Authentication → Settings → Authorized domains → Add domain** → `<you>.github.io`.
+### 2. Put it online
+GitHub Actions deploys the app to [Firebase Hosting](https://firebase.google.com/docs/hosting). It needs the one-time [Terraform bootstrap](#one-time-bootstrap) first. After that, merging to `main` deploys the site to <https://halves-27d51.web.app>.
+
+The Firebase config in the repo being public is fine: access is controlled by sign-in and the security rules.
 
 ### 3. Install on your phones
-1. On your phone, open the URL, **create an account**, and tap **Start**.
+1. On your phone, open <https://halves-27d51.web.app>, **create an account**, and tap **Start**.
 2. Tap **Share invite link** and send it to your partner. She opens it, creates her account, and the code is already filled in, so she just taps **Join**.
 3. Install it on each phone:
    - **iPhone:** open it in Safari → Share → **Add to Home Screen**
    - **Android:** open it in Chrome → ⋮ menu → **Install app** (or tap the in-app banner)
 
 ## Deploying updates
-1. Change the files and bump `VERSION` in `sw.js` (e.g. `halves-v2`) so installed apps pick up the new version.
-2. Commit and push. GitHub Pages redeploys automatically.
-3. The app updates the next time it's opened. Sometimes it needs a second open, because the service worker serves the cached copy first.
+1. Change the files and bump `VERSION` in `sw.js` (e.g. `halves-v4`) so installed apps pick up the new version.
+2. Open a pull request. GitHub Actions posts a preview address on it, which lasts 7 days. **Previews use the real database**, so anything you add there is real.
+3. Merge it. GitHub Actions deploys `main` to the live site.
+4. The app updates the next time it's opened. Sometimes it needs a second open, because the service worker serves the cached copy first.
 
 ## Infrastructure
 The `halves-27d51` project is managed by Terraform, in [`terraform/`](terraform). [ADR 0001](docs/adr/0001-terraform-owns-all-infrastructure.md) explains why. To change it, open a pull request: GitHub Actions runs `terraform plan`, and merging to `main` runs `terraform apply`.
@@ -111,6 +106,7 @@ js/demo-backend.js       In-memory fake backend, used with ?demo
 js/config.js             Your Firebase config
 sw.js                    Service worker (offline app shell)
 firestore.rules          Security rules, published by Terraform on merge
+firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 tests/money.test.js      Run with `npm test` (Node 18+)
 docs/SPEC.md             Product spec and roadmap
