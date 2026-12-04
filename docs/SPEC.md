@@ -54,10 +54,6 @@ v1 was never used for real, so there are no users to migrate. Work in this order
    - **"Not synced" tag:** any history row whose write hasn't reached the server shows the tag. This includes edits and deletes made offline.
    - **Toast wording:** when a save hasn't synced, the toast says "Saved on this phone. Will sync when you're back online" instead of "Expense added".
    - **Balance:** the balance card includes unsynced entries, with a note such as "includes 2 not yet synced".
-4. **Photo background.** One fixed photo, which you provide, fills the background of every screen: sign-in, the main Tab view and behind sheets.
-   - It's compressed to WebP at about 200 KB or less and cached with the app.
-   - Cards stay solid on top, so amounts stay readable.
-   - In dark mode, a dark tint goes over it.
 
 ## Roadmap: suggested Claude Code prompts
 Work through these one at a time in Claude Code from the repo root. Each one is a self-contained change.
