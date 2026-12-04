@@ -48,6 +48,8 @@ export async function balance(page) {
 export async function addExpense(page, { description, amount, split, share, paidByPartner = false }) {
   await page.getByRole('button', { name: 'Add expense' }).click();
   const sheet = page.locator('#entry-sheet');
+  // The app focuses this just after opening. Typing before then can end up in the wrong box.
+  await expect(sheet.getByLabel('What for?')).toBeFocused();
   await sheet.getByLabel('What for?').fill(description);
   await sheet.getByLabel('Amount').fill(amount);
   if (paidByPartner) await sheet.locator('#paid-by').getByRole('radio').nth(1).check();
