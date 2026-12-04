@@ -26,7 +26,7 @@ Try it without any setup: run `npm run serve` and open <http://localhost:8000/?d
 Two people splitting bills will use a tiny fraction of Firebase's free quota. The app itself runs on the free Spark plan. Managing it with Terraform (see [Infrastructure](#infrastructure)) needs the pay-as-you-go Blaze plan, with an expected cost of about £0.
 
 ### 2. Put it online
-GitHub Actions deploys the app to [Firebase Hosting](https://firebase.google.com/docs/hosting). It needs the one-time [Terraform bootstrap](#one-time-bootstrap) first. After that, merging to `main` deploys the site to <https://halves-27d51.web.app>.
+GitHub Actions deploys the app to [Firebase Hosting](https://firebase.google.com/docs/hosting). It needs the one-time [Terraform bootstrap](#one-time-bootstrap) first. After that, merging to `main` tests the site and deploys it to <https://halves-27d51.web.app>.
 
 The Firebase config in the repo being public is fine: access is controlled by sign-in and the security rules.
 
@@ -39,8 +39,8 @@ The Firebase config in the repo being public is fine: access is controlled by si
 
 ## Deploying updates
 1. Change the files and bump `VERSION` in `sw.js` (e.g. `halves-v5`) so installed apps pick up the new version.
-2. Open a pull request. GitHub Actions posts a preview address on it, which lasts 7 days. **Previews use the real database**, so anything you add there is real.
-3. Merge it. GitHub Actions deploys `main` to the live site.
+2. Open a pull request. GitHub Actions posts a preview address on it, which lasts 7 days. **Previews use the real database**, so anything you add there is real. The [browser tests](#browser-tests) then run against the preview, and show up as the `browser-tests` check.
+3. Merge it. GitHub Actions deploys `main` to a preview of its own, runs the browser tests against that, and makes the same build live only if they pass. If they fail, the live site stays as it was.
 4. The app updates the next time it's opened. Sometimes it needs a second open, because the service worker serves the cached copy first.
 
 ## Infrastructure
@@ -109,6 +109,22 @@ It creates the users and their Tab, then saves their emails and passwords in two
 
 Running it again skips anything that already exists.
 
+## Browser tests
+[Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once:
+```bash
+npm install
+npx playwright install --with-deps chromium   # asks for your password, to install system libraries
+```
+
+Then:
+```bash
+npm run test:e2e                                          # the live site
+BASE_URL=https://<preview address> npm run test:e2e       # a pull request's preview
+BASE_URL='http://localhost:8000/?demo' npm run test:e2e   # your working copy, with no Firebase
+```
+
+Tests against live and previews sign in as the test users, and delete what they add. They share one test Tab, so don't run two at once. Runs in GitHub Actions queue for each other, but they don't know about runs on your machine. Playwright is only for testing: the app itself still has no npm dependencies.
+
 ## Project layout
 ```
 index.html               App shell plus the sheets for adding expenses and settling up
@@ -123,6 +139,7 @@ firestore.rules          Security rules, published by Terraform on merge
 firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 scripts/                 One-off scripts, such as setting up the test accounts
+tests/e2e/               Browser tests: run with `npm run test:e2e`
 tests/money.test.js      Run with `npm test` (Node 18+)
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { firebaseConfig } from '../js/config.js';
+import { DB, auth, findTab, firestore } from './firebase-rest.js';
 
 // GitHub secrets can't be read back, so this git-ignored file is the only readable copy.
 const ENV_FILE = fileURLToPath(new URL('../.env.test', import.meta.url));
@@ -16,8 +16,6 @@ const PEOPLE = [
   { key: 'TEST_USER_B', name: 'Test Blake' },
 ];
 const SECRETS = PEOPLE.flatMap(({ key }) => [`${key}_EMAIL`, `${key}_PASSWORD`]);
-
-const DB = `projects/${firebaseConfig.projectId}/databases/(default)/documents`;
 
 // ---------- Credentials ----------
 const gh = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
@@ -49,20 +47,7 @@ function loadCredentials(onGitHub) {
   return env;
 }
 
-// ---------- Firebase REST ----------
-async function post(url, body, idToken) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(idToken && { Authorization: `Bearer ${idToken}` }) },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json();
-  if (!res.ok) throw new Error((json.error ?? json[0]?.error)?.message ?? `HTTP ${res.status}`);
-  return json;
-}
-const auth = (method, body) => post(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${firebaseConfig.apiKey}`, body);
-const firestore = (method, body, user) => post(`https://firestore.googleapis.com/v1/${DB}:${method}`, body, user.idToken);
-
+// ---------- Test users ----------
 async function ensureUser({ key, name }, env) {
   const login = { email: env[`${key}_EMAIL`], password: env[`${key}_PASSWORD`], returnSecureToken: true };
   let session;
@@ -87,17 +72,6 @@ async function ensureUser({ key, name }, env) {
 const str = (stringValue) => ({ stringValue });
 const list = (uids) => ({ arrayValue: { values: uids.map(str) } });
 const names = (user) => ({ mapValue: { fields: { [user.uid]: str(user.name) } } });
-
-async function findTab(user) {
-  const [{ document: doc }] = await firestore('runQuery', {
-    structuredQuery: {
-      from: [{ collectionId: 'households' }],
-      where: { fieldFilter: { field: { fieldPath: 'members' }, op: 'ARRAY_CONTAINS', value: str(user.uid) } },
-      limit: 1,
-    },
-  }, user);
-  return doc && { path: doc.name, members: doc.fields.members.arrayValue.values.map((v) => v.stringValue) };
-}
 
 // The same writes as createHousehold and joinHousehold in js/firebase-backend.js.
 async function createTab(user) {
