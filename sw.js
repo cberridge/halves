@@ -1,7 +1,11 @@
 // Service worker: caches the app shell so Halves opens instantly and works offline.
 // Firestore handles data offline itself, so API traffic is never intercepted here.
-// Bump VERSION whenever you deploy, so phones pick up the new files.
-const VERSION = 'halves-v8';
+// Leave VERSION as it is: the deploy replaces it with the commit, so phones pick up every release.
+const VERSION = 'halves-dev';
+// Firebase's files have their version in the address, so they're kept from one release to the next.
+// Otherwise the app couldn't start offline straight after an update.
+const FIREBASE_CACHE = 'firebase-sdk';
+// Add any new file the app needs to start.
 const SHELL = [
   './',
   './index.html',
@@ -24,7 +28,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FIREBASE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -39,7 +43,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((hit) => hit || fetch(request).then((res) => {
         const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(request, copy));
+        caches.open(FIREBASE_CACHE).then((c) => c.put(request, copy));
         return res;
       })),
     );

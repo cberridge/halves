@@ -33,6 +33,11 @@ jobs:
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOY_ACCOUNT }}
+      # Each release needs its own version, or phones keep the old files. grep fails the job if it isn't set.
+      - name: Set the service worker version
+        run: |
+          sed -i "s/^const VERSION = 'halves-dev';$/const VERSION = 'halves-$GITHUB_SHA';/" sw.js
+          grep -x "const VERSION = 'halves-$GITHUB_SHA';" sw.js
       # Terraform owns the Auth domain list, so the CLI mustn't add previews to
       # it. Email/password sign-in doesn't need them there.
       - name: Deploy to a preview channel
