@@ -548,6 +548,12 @@ document.addEventListener('submit', async (ev) => {
   }
 });
 
+// ---------- Offline banner ----------
+const showOffline = () => { $('#offline-banner').hidden = navigator.onLine; };
+window.addEventListener('online', showOffline);
+window.addEventListener('offline', showOffline);
+showOffline();
+
 // ---------- PWA install ----------
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (ev) => {
