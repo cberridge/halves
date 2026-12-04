@@ -1,3 +1,10 @@
 node_modules/
 .DS_Store
 .firebase/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+backend_override.tf
+gha-creds-*.json

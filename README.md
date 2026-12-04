@@ -23,7 +23,7 @@ Try it without any setup: run `npm run serve` and open <http://localhost:8000/?d
 5. **Project settings** (the cog) → **Your apps** → click the **`</>`** (Web) icon → register an app called `halves`. You don't need Firebase Hosting.
    Copy the `firebaseConfig` values it shows into [`js/config.js`](js/config.js).
 
-Everything Halves uses is on Firebase's free Spark plan. Two people splitting bills will use a tiny fraction of the free quota.
+Two people splitting bills will use a tiny fraction of Firebase's free quota. The app itself runs on the free Spark plan. Managing it with Terraform (see [Infrastructure](#infrastructure)) needs the pay-as-you-go Blaze plan, with an expected cost of about £0.
 
 ### 2. Put it on GitHub Pages
 1. Create a new GitHub repository, e.g. `halves`. It can be private if you have GitHub Pro; on a free account Pages needs a public repo. The Firebase config being public is fine: access is controlled by sign-in and the security rules.
@@ -48,6 +48,56 @@ Everything Halves uses is on Firebase's free Spark plan. Two people splitting bi
 2. Commit and push. GitHub Pages redeploys automatically.
 3. The app updates the next time it's opened. Sometimes it needs a second open, because the service worker serves the cached copy first.
 
+## Infrastructure
+The `halves-27d51` project is managed by Terraform, in [`terraform/`](terraform). [ADR 0001](docs/adr/0001-terraform-owns-all-infrastructure.md) explains why. To change it, open a pull request: GitHub Actions runs `terraform plan`, and merging to `main` runs `terraform apply`.
+
+Grants on the billing account are the exception. CI can read them but not change them, so apply those locally.
+
+### One-time bootstrap
+CI can't sign in until Terraform has created its identity, so the first apply runs on your machine. Do this **before** merging `terraform/` to `main`. You need to be an owner of the project and an admin of the billing account.
+
+1. Install [Terraform](https://developer.hashicorp.com/terraform/install) 1.17 and the [gcloud CLI](https://cloud.google.com/sdk/docs/install).
+2. In the Firebase console, upgrade the project to the **Blaze** plan and link a billing account. The account must be in GBP, or the budget will be rejected.
+3. Sign in and turn on the APIs Terraform needs:
+   ```bash
+   gcloud auth login
+   gcloud config set project halves-27d51
+   gcloud auth application-default login
+   gcloud auth application-default set-quota-project halves-27d51
+   gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com \
+     cloudbilling.googleapis.com billingbudgets.googleapis.com iam.googleapis.com \
+     iamcredentials.googleapis.com sts.googleapis.com storage.googleapis.com
+   ```
+4. Check that the real project matches the config:
+   ```bash
+   gcloud projects describe halves-27d51 --format='value(name)'                                  # halves
+   gcloud firestore databases describe --database='(default)' --format='value(locationId,type)'  # europe-west2 FIRESTORE_NATIVE
+   ```
+   If not, change `terraform/project.tf` or `region` in `terraform/variables.tf`, never the project. The web app's display name in the Firebase console should be `halves` too.
+5. Plan with local state, because the state bucket doesn't exist yet:
+   ```bash
+   cd terraform
+   export TF_VAR_billing_account="$(gcloud billing projects describe halves-27d51 --format='value(billingAccountName)' | cut -d/ -f2)"
+   printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+   terraform init
+   terraform plan -out=bootstrap.tfplan
+   ```
+   Expect **4 to import and 0 to destroy**, with the rest to add. Stop if it wants to destroy or replace anything, or change an imported resource in a way you don't expect.
+6. Apply that plan, then move the state into the new bucket:
+   ```bash
+   terraform apply bootstrap.tfplan
+   rm backend_override.tf
+   terraform init -migrate-state   # answer yes
+   terraform plan                  # must say "No changes"
+   rm -f terraform.tfstate terraform.tfstate.backup bootstrap.tfplan
+   ```
+   If the apply fails because an API was only just enabled, wait a minute, then run `terraform plan -out=bootstrap.tfplan` and apply again.
+7. Give GitHub Actions the billing account ID. It's a secret only so that it's masked in the public logs:
+   ```bash
+   gh secret set GCP_BILLING_ACCOUNT --body "$TF_VAR_billing_account"
+   ```
+8. Open the pull request, check that its plan says "No changes", and merge it.
+
 ## Project layout
 ```
 index.html               App shell plus the sheets for adding expenses and settling up
@@ -59,6 +109,7 @@ js/demo-backend.js       In-memory fake backend, used with ?demo
 js/config.js             Your Firebase config
 sw.js                    Service worker (offline app shell)
 firestore.rules          Security rules: paste into the Firebase console
+terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 tests/money.test.js      Run with `npm test` (Node 18+)
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo

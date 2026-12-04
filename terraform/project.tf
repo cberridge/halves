@@ -1,0 +1,81 @@
+# The project, Firebase link, web app and database were created in the console
+# and imported. prevent_destroy makes a plan fail if it would recreate them.
+
+import {
+  to = google_project.halves
+  id = local.project_id
+}
+
+resource "google_project" "halves" {
+  project_id      = local.project_id
+  name            = "halves"
+  billing_account = var.billing_account
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "google_project_service" "enabled" {
+  for_each = toset([
+    "billingbudgets.googleapis.com",
+    "cloudbilling.googleapis.com",
+    "cloudresourcemanager.googleapis.com",
+    "firebase.googleapis.com",
+    "firestore.googleapis.com",
+    "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
+    "serviceusage.googleapis.com",
+    "storage.googleapis.com",
+    "sts.googleapis.com",
+  ])
+
+  project            = google_project.halves.project_id
+  service            = each.value
+  disable_on_destroy = false
+}
+
+import {
+  to = google_firebase_project.halves
+  id = "projects/${local.project_id}"
+}
+
+resource "google_firebase_project" "halves" {
+  provider = google-beta
+  project  = google_project.halves.project_id
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = google_firebase_web_app.halves
+  id = "projects/${local.project_id}/webApps/${local.web_app_id}"
+}
+
+resource "google_firebase_web_app" "halves" {
+  provider     = google-beta
+  project      = google_firebase_project.halves.project
+  display_name = "halves"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = google_firestore_database.default
+  id = "projects/${local.project_id}/databases/(default)"
+}
+
+resource "google_firestore_database" "default" {
+  project     = google_project.halves.project_id
+  name        = "(default)"
+  location_id = local.region
+  type        = "FIRESTORE_NATIVE"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
