@@ -5,7 +5,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 ## Commands
 - `npm test`: unit tests for `js/money.js` and `js/entries.js` (Node's built-in test runner)
 - `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
-- `npm run serve`: serve on http://localhost:8000
+- `npm run serve`: serve on http://localhost:8000, or another port with `PORT=8001 npm run serve`
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.
 
 ## Rules of the codebase
@@ -28,11 +28,14 @@ Rules live in `firestore.rules`, and Terraform deploys them (`terraform/rules.tf
 Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
-1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself. The demo has no sign-in or sync, so tests that need them are skipped.
+1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself, on the port in `BASE_URL`, and fails if something is already using that port. Pick another port if so, e.g. `http://localhost:8001/?demo`. The demo has no sign-in or sync, so tests that need them are skipped.
 2. GitHub Actions runs the whole suite against the pull request's preview (the `browser-tests` check), and again on `main` before anything goes live. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
 3. The suite doesn't check how things look. Serve the app, open `?demo` at a 390×844 viewport, and look at the screens you changed in light and dark mode. Check there are no console errors.
 
 Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once, or while GitHub Actions is running them. Start every description a test creates with `uniqueDescription()`, and date every payment `PAYMENT_DATE` (`settleUp()` does), because clean-up only deletes those.
+
+## Working in parallel
+Agents working at the same time each use their own git worktree (`git worktree add ../halves-<branch> -b <branch> main`), and run `npm ci` in it. Each also uses its own port. Test locally only against `?demo`, and leave the real backend to GitHub Actions: its runs queue for the one test Tab, but local runs don't, so they break each other.
 
 ## Agent skills
 
