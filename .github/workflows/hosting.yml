@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request replaces its running one. Pushes to main take turns.
+concurrency:
+  group: hosting-${{ github.event.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   FIREBASE: npx --yes firebase-tools@15.38.1 --project halves-27d51 --non-interactive
   WIF_PROVIDER: projects/110183822196/locations/global/workloadIdentityPools/github/providers/github
@@ -13,15 +18,15 @@ env:
 jobs:
   preview:
     # Pull requests from forks can't sign in, so skip them.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # sign in to Google Cloud without a key
       pull-requests: write # post the preview address
-    concurrency:
-      group: hosting-pr-${{ github.event.number }}
-      cancel-in-progress: true
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+      version: ${{ steps.deploy.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
@@ -32,12 +37,18 @@ jobs:
       # it. Email/password sign-in doesn't need them there.
       - name: Deploy to a preview channel
         id: deploy
+        env:
+          # One channel per commit on main, so re-running an old run can't test a newer build.
+          CHANNEL: ${{ github.event_name == 'push' && format('main-{0}', github.sha) || format('pr-{0}', github.event.number) }}
         run: |
           set -o pipefail
-          $FIREBASE hosting:channel:deploy "pr-${{ github.event.number }}" --expires 7d --no-authorized-domains --json | tee deploy.json
+          $FIREBASE hosting:channel:deploy "${CHANNEL:0:12}" --expires 7d --no-authorized-domains --json | tee deploy.json
           url="$(jq -er '.result["halves-27d51"].url' deploy.json)"
+          version="$(jq -er '.result["halves-27d51"].version | select(. != "")' deploy.json)"
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Post the address on the pull request
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           URL: ${{ steps.deploy.outputs.url }}
@@ -45,20 +56,48 @@ jobs:
           gh pr comment "${{ github.event.number }}" --edit-last --create-if-none \
             --body "Preview of ${{ github.event.pull_request.head.sha }}: $URL (expires after 7 days). It uses the real database."
 
+  browser-tests:
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Every run shares one test Tab, so they queue, whichever branch they're for.
+    concurrency:
+      group: test-tab
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      # Don't upload test-results: this repo is public, and they can show what was typed at sign-in.
+      - run: npm run test:e2e
+        env:
+          BASE_URL: ${{ needs.preview.outputs.url }}
+          TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
+          TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
+          TEST_USER_B_EMAIL: ${{ secrets.TEST_USER_B_EMAIL }}
+          TEST_USER_B_PASSWORD: ${{ secrets.TEST_USER_B_PASSWORD }}
+
   live:
+    # Skipped if the browser tests fail.
+    needs: [preview, browser-tests]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # sign in to Google Cloud without a key
-    concurrency:
-      group: hosting-live
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOY_ACCOUNT }}
-      # Only Hosting: Terraform deploys the rules.
-      - run: $FIREBASE deploy --only hosting --message "$GITHUB_SHA"
+      # Releases the version that was tested, without uploading anything again.
+      - name: Promote the tested version to live
+        env:
+          VERSION: ${{ needs.preview.outputs.version }}
+        run: $FIREBASE hosting:clone "halves-27d51:halves-27d51@$VERSION" halves-27d51:halves-27d51:live

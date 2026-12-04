@@ -1,6 +1,6 @@
 # Halves: notes for Claude Code
 
-Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules with **no build step and no npm runtime dependencies**. It uses Firebase Auth (email/password) and Firestore, and is hosted on Firebase Hosting at <https://halves-27d51.web.app>. Merging to `main` deploys it, and every pull request gets a preview address that uses the real database.
+Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules with **no build step and no npm runtime dependencies**. It uses Firebase Auth (email/password) and Firestore, and is hosted on Firebase Hosting at <https://halves-27d51.web.app>. Merging to `main` deploys it if the browser tests pass, and every pull request gets a preview address that uses the real database.
 
 ## Commands
 - `npm test`: unit tests for `js/money.js` (Node's built-in test runner)
@@ -29,7 +29,7 @@ Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
 1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself. The demo has no sign-in or sync, so tests that need them are skipped.
-2. Once the pull request has a preview address, run the whole suite against it: `BASE_URL=<preview address> npm run test:e2e`. After merging, `npm run test:e2e` checks the live site.
+2. GitHub Actions runs the whole suite against the pull request's preview (the `browser-tests` check), and again on `main` before anything goes live. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
 3. The suite doesn't cover everything yet. Serve the app, open `?demo` at a 390×844 viewport, and click through what it misses: the % and exact £ splits, edit, settle up, menu. Check there are no console errors.
 
-Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once. Start every description a test creates with `uniqueDescription()`, because clean-up only deletes those.
+Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once, or while GitHub Actions is running them. Start every description a test creates with `uniqueDescription()`, because clean-up only deletes those.
