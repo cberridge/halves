@@ -43,12 +43,21 @@ export async function signIn(email, password) {
 export const signOut = () => fbSignOut(auth);
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
-/** Calls cb(household|null) whenever the user's household changes (e.g. partner joins). */
+/**
+ * Calls cb(household|null) whenever the user's household changes (e.g. partner joins).
+ * household.pending is true until the server has accepted this device's own change to it.
+ */
 export function watchHousehold(uid, cb, onError) {
   const q = query(collection(db, 'households'), where('members', 'array-contains', uid), limit(1));
-  return onSnapshot(q, (snap) => {
+  let lastPending;
+  // Metadata changes are the only sign that a pending write has been accepted.
+  return onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
     const d = snap.docs[0];
-    cb(d ? { id: d.id, ...d.data() } : null);
+    const pending = Boolean(d?.metadata.hasPendingWrites);
+    // Skip other metadata changes (e.g. going offline): a redraw would clear a half-typed invite code.
+    if (lastPending === pending && !snap.docChanges().length) return;
+    lastPending = pending;
+    cb(d ? { id: d.id, ...d.data(), pending } : null);
   }, onError);
 }
 
