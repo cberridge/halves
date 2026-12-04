@@ -95,6 +95,45 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
    ```
 8. Open the pull request, check that its plan says "No changes", and merge it.
 
+## Backups
+Firestore backs itself up every day and keeps each backup for 14 weeks. Terraform sets this up in [`terraform/project.tf`](terraform/project.tf). Delete protection also stops the live database being deleted by accident.
+
+### Restoring
+A backup can only be restored into a new database, so restoring never touches the live one. You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in as an owner of the project.
+
+1. Find the backup you want, and copy its full name:
+   ```bash
+   gcloud config set project halves-27d51
+   gcloud firestore backups list --format='table(name, snapshotTime, state)'
+   ```
+2. Restore it next to the live database:
+   ```bash
+   gcloud firestore databases restore --source-backup=<backup name> --destination-database=restored
+   ```
+3. Get the data back:
+   - **A few entries:** open the `restored` database in the Firebase console, find them under `households/<id>/entries`, and add them again in the app. Amounts are in pence.
+   - **Everything:** copy the whole backup over the live database. This **overwrites every entry that's in the backup**, undoing later edits and bringing back deleted entries, for every Tab. Entries added since the backup are kept.
+     ```bash
+     gcloud storage buckets create gs://halves-27d51-restore --location=eu \
+       --uniform-bucket-level-access --public-access-prevention
+     gcloud firestore export gs://halves-27d51-restore/copy --database=restored
+     gcloud firestore import gs://halves-27d51-restore/copy --database='(default)'
+     gcloud storage rm --recursive gs://halves-27d51-restore
+     ```
+4. Check the app, then delete the restored copy:
+   ```bash
+   gcloud firestore databases delete --database=restored
+   ```
+
+### What the backups don't cover
+- **Sign-in accounts.** Tabs refer to people by user ID, so a restored Tab is no use if its accounts are gone. Save a copy now and then, and after anyone signs up:
+  ```bash
+  npx firebase-tools login
+  npx firebase-tools auth:export ~/halves-users.json --project halves-27d51
+  ```
+  It contains emails and password hashes. Keep it somewhere private, **never in this repo, which is public**.
+- **Losing the Google Cloud project or account.** The backups live in the same project. For a copy elsewhere, use **Export as CSV** in the app's menu. The app can't import it, but it has enough to work out the balance.
+
 ## Test accounts
 The automated browser tests sign in as two test users, who share a test Tab in the real Firebase project. The Firestore rules stop any Tab from seeing another, so test data can't touch real Tabs.
 
