@@ -77,7 +77,19 @@ resource "google_firestore_database" "default" {
   location_id = "eur3" # Europe multi-region; can't be changed
   type        = "FIRESTORE_NATIVE"
 
+  # prevent_destroy only stops Terraform. This stops the console and CLI too.
+  delete_protection_state = "DELETE_PROTECTION_ENABLED"
+
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# Backups don't include sign-in accounts. See "Backups" in the README.
+resource "google_firestore_backup_schedule" "daily" {
+  project   = google_project.halves.project_id
+  database  = google_firestore_database.default.name
+  retention = "8467200s" # 14 weeks, the maximum
+
+  daily_recurrence {}
 }
