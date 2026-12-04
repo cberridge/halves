@@ -3,7 +3,7 @@
 Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules with **no build step and no npm runtime dependencies**. It uses Firebase Auth (email/password) and Firestore, and is hosted on Firebase Hosting at <https://halves-27d51.web.app>. Merging to `main` deploys it if the browser tests pass, and every pull request gets a preview address that uses the real database.
 
 ## Commands
-- `npm test`: unit tests for `js/money.js` (Node's built-in test runner)
+- `npm test`: unit tests for `js/money.js` and `js/entries.js` (Node's built-in test runner)
 - `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
 - `npm run serve`: serve on http://localhost:8000
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.

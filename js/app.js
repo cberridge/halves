@@ -1,4 +1,5 @@
 import { parsePence, formatPence, computeShares, computeBalances, summarise, settlementShares } from './money.js';
+import { compareEntries } from './entries.js';
 import { isConfigured } from './config.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -211,8 +212,7 @@ function installHint() {
 
 function historyView() {
   const me = state.user.uid;
-  const sorted = state.entries.filter((e) => !e.deleted || state.showUnsynced).sort((a, b) =>
-    b.date.localeCompare(a.date) || (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+  const sorted = state.entries.filter((e) => !e.deleted || state.showUnsynced).sort((a, b) => compareEntries(b, a)); // newest first
   if (!sorted.length) {
     return `<div class="empty"><p>No expenses yet.</p><p class="muted small">Tap <strong>Add expense</strong> to record your first one.</p></div>`;
   }
@@ -443,7 +443,7 @@ function exportCsv() {
   const partner = partnerOf(state.household, me);
   const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const rows = [['Date', 'Type', 'Description', 'Amount', 'Paid by', `${nameOf(me)} share`, `${nameOf(partner)} share`]];
-  for (const e of state.entries.filter((e) => !e.deleted).sort((a, b) => a.date.localeCompare(b.date))) {
+  for (const e of state.entries.filter((e) => !e.deleted).sort(compareEntries)) {
     rows.push([e.date, e.kind, e.description, (e.amount / 100).toFixed(2), state.household.names[e.paidBy] || '',
       ((e.shares[me] || 0) / 100).toFixed(2), ((e.shares[partner] || 0) / 100).toFixed(2)]);
   }

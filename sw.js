@@ -1,13 +1,14 @@
 // Service worker: caches the app shell so Halves opens instantly and works offline.
 // Firestore handles data offline itself, so API traffic is never intercepted here.
 // Bump VERSION whenever you deploy, so phones pick up the new files.
-const VERSION = 'halves-v7';
+const VERSION = 'halves-v8';
 const SHELL = [
   './',
   './index.html',
   './css/styles.css',
   './js/app.js',
   './js/money.js',
+  './js/entries.js',
   './js/config.js',
   './js/firebase-backend.js',
   './manifest.webmanifest',
