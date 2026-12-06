@@ -1,0 +1,30 @@
+name: Rules tests
+
+# Tests firestore.rules and storage.rules on the Firebase emulators. The rules go
+# live as soon as a pull request merges, with no browser tests in front of them,
+# so this is what checks them first. No path filter, so it can be a required
+# check: a filtered workflow that doesn't run leaves a required check waiting.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rules-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The emulators run on Java.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run test:rules
