@@ -157,7 +157,7 @@ npm run test:rules
 GitHub Actions runs them on every pull request as the `rules-tests` check. They matter more than most tests here, because a rules change goes live as soon as it merges.
 
 ## Browser tests
-[Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once:
+[Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once, with Node 24.12 or later (see `.nvmrc`):
 ```bash
 npm install
 npx playwright install --with-deps chromium   # asks for your password, to install system libraries
@@ -191,7 +191,7 @@ firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 scripts/                 One-off scripts, such as setting up the test accounts
 tests/e2e/               Browser tests: run with `npm run test:e2e`
-tests/*.test.js          Unit tests: run with `npm test` (Node 18+)
+tests/*.test.js          Unit tests: run with `npm test`
 tests/rules/             Security rules tests on the emulators: `npm run test:rules`
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo
