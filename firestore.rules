@@ -44,6 +44,19 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // Each device that wants notifications (#88), by its FCM token. The Cloud Function in functions/
+      // reads them to notify the other person. A token belongs to one browser, so whoever signed in there
+      // last may take it over; you can only see or delete your own.
+      match /pushTokens/{tokenId} {
+        allow read, delete: if isMember(hid) && resource.data.uid == request.auth.uid;
+        allow create, update: if isMember(hid)
+          && request.resource.data.keys().hasOnly(['uid', 'token', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.token == tokenId
+          && tokenId.size() <= 1024
+          && request.resource.data.updatedAt == request.time;
+      }
+
       match /entries/{eid} {
         allow read, delete: if isMember(hid);
         // Who added an entry, and when (the server's time), are set once and never change.

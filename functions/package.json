@@ -1,0 +1,13 @@
+{
+  "name": "halves-functions",
+  "private": true,
+  "type": "module",
+  "description": "Server code for Halves: notifies a partner of a new expense. Terraform deploys it (terraform/functions.tf).",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "@google-cloud/functions-framework": "^4.0.0"
+  }
+}

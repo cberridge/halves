@@ -11,3 +11,4 @@ gha-creds-*.json
 *-debug.log
 .env*
 test-results/
+terraform/.build/

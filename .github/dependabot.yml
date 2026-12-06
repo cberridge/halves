@@ -23,6 +23,14 @@ updates:
       npm:
         patterns: ['*']
 
+  - package-ecosystem: npm
+    directory: /functions
+    schedule:
+      interval: weekly
+    groups:
+      functions:
+        patterns: ['*']
+
   - package-ecosystem: terraform
     directory: /terraform
     schedule:
