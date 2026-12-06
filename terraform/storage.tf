@@ -12,6 +12,16 @@ resource "google_storage_bucket" "photos" {
   # Firebase serves files through its own API, never to allUsers.
   public_access_prevention = "enforced"
 
+  # Lets the app load a photo as a CORS request, so the service worker can tell
+  # a photo from an error and cache only photos. Download URLs carry their own
+  # token, and the rules guard everything else, so any origin is fine.
+  cors {
+    origin          = ["*"]
+    method          = ["GET"]
+    response_header = ["Content-Type"]
+    max_age_seconds = 3600
+  }
+
   depends_on = [google_project_service.enabled]
 }
 
