@@ -6,52 +6,54 @@ Two people in a relationship share costs: shopping, bills, meals out, trips. Hal
 ## v1 (built)
 | Area | Behaviour |
 |---|---|
-| Accounts | Email/password sign-up and sign-in, plus password reset by email |
-| Pairing | One person creates a shared tab and sends an invite link (`?join=<code>`). The second person signs up and joins. Exactly two members. |
+| Accounts | Email/password sign-up (first name, email, password of at least 6 characters) and sign-in, plus password reset by email |
+| Pairing | One person starts a shared Tab and shares an invite link (`?join=<code>`). Opening the link goes straight to sign-up, then to a Join screen with the code filled in. The code can also be pasted in by hand. Exactly two members. |
 | Add expense | Description, amount (£), date, who paid, and a split: 50/50, by % (your share), or exact £ (your share). Shows a live preview of each person's share. |
 | Rounding | For a 50/50 split of an odd amount, the payer absorbs the extra penny. Percentage splits round to the nearest penny, and the other person gets the remainder. |
-| Balance | A headline card: "Sam owes you £x", "You owe Sam £x" or "All settled up" |
-| Settle up | Records a payment made outside the app. The amount and direction are pre-filled from the balance and can be edited. |
-| History | Grouped by month, newest first. Each row shows what you lent or borrowed on that entry. Tap a row to edit or delete it. |
-| Export | CSV of every entry |
-| PWA | Installable, offline app shell. Firestore's offline cache means expenses can be added offline and sync later. Light and dark mode. |
+| Balance | A headline card: "Sam owes you £x", "You owe Sam £x" or "You're all settled up". Until the partner joins it says "Waiting for your partner to join". |
+| Settle up | Records a payment made outside the app. The amount and direction are pre-filled from the balance and can be edited. Payments can be edited or deleted like expenses. |
+| History | Grouped by month, newest first. Entries on the same day are listed newest added first. Each row shows what you lent or borrowed on that entry. Tap a row to edit or delete it. |
+| Live updates | Each phone sees the other's changes straight away, without refreshing |
+| Menu | Who you're signed in as and sharing with, the invite link (until the partner joins), Export as CSV, and Sign out |
+| Export | CSV of every entry, oldest first, with each person's share |
+| PWA | Installable, offline app shell, with an install hint. Firestore's offline cache means expenses can be added offline and sync later. Light and dark mode. |
 
-## v2
-v1 was never used for real, so there are no users to migrate. Work through items 1 to 3 in order, since each depends on the one before.
+## v2 (built)
+v1 was never used for real, so there were no users to migrate. Items 1 to 3 were built in order, since each depends on the one before.
 
-1. **All infrastructure is code, and hosting moves to Firebase.** See [ADR 0001](adr/0001-terraform-owns-all-infrastructure.md).
-   - **Terraform owns everything except the site files**, imported from the existing `halves-27d51` project:
-     - the project, the Firebase link and the web app
-     - Identity Platform: email/password sign-in and authorised domains
-     - the Firestore database, rules and indexes
+1. **All infrastructure is code, and hosting has moved to Firebase.** See [ADR 0001](adr/0001-terraform-owns-all-infrastructure.md).
+   - **Terraform owns everything except the site files and the sign-in settings**, imported from the existing `halves-27d51` project:
+     - the project, the services it uses, the Firebase link and the web app
+     - the Firestore database and its rules. Delete protection is on, and a daily backup is kept for 14 weeks. The app needs no custom indexes.
      - the Hosting site
-     - Workload Identity Federation, so GitHub Actions can sign in without a stored key
-     - a £1 budget alert
+     - Workload Identity Federation, so GitHub Actions signs in without a stored key. Pull requests get a service account that can only run `terraform plan`. Only `main` can apply, and a third account can only deploy Hosting.
+     - a £1 budget, which emails at 50% and 100%. It doesn't cap spending.
      - a versioned GCS bucket for Terraform state
-   - **The project moves to the Blaze plan.** The first `terraform apply` runs locally with your own `gcloud` login; CI runs it after that.
-   - **Firestore rules deploy only through Terraform**, never through `firebase deploy`.
+   - **Sign-in settings stay out of Terraform.** Managing them needs the upgrade to Identity Platform, which can't be undone and adds nothing Halves needs (#3). Email/password is the only sign-in method, and email enumeration protection is on. Changes made in the Firebase console aren't tracked.
+   - **The project is on the Blaze plan.** The first `terraform apply` ran locally with your own `gcloud` login. Now every pull request shows a plan, and merging to `main` applies it.
+   - **Firestore rules deploy only through Terraform**, never through `firebase deploy`. They go live when the pull request merges, without waiting for the browser tests, so a rules change must keep working with the app that's already live.
    - **The Firebase CLI only uploads the site files.**
-   - **The site lives at `halves-27d51.web.app`**, and GitHub Pages is turned off at the same time, with no transition period.
-   - **`firebase.json` sends the service worker, `index.html` and the other core app files with no-cache headers**, so a new version never installs stale files.
+   - **The site lives at `halves-27d51.web.app`.** GitHub Pages is turned off.
+   - **`firebase.json` sends every file with a no-cache header**, so phones always check for a newer version and a new release never installs stale files.
    - **Relative paths stay**, because they also work on preview channels.
 2. **Automated web testing on the deployed app**, using a Playwright suite (a dev-only dependency) at a 390×844 viewport. It covers:
-   - sign in
-   - adding an expense with each split type
+   - signing in, which every test does
+   - adding an expense with each split type, and the other person seeing it without a refresh
    - edit and delete
-   - settle up
-   - the menu
-   - the unsynced-entry flow (item 3)
+   - settle up, and editing and deleting a payment
+   - the menu and the CSV export, including the order of entries
+   - the offline banner and unsynced entries (item 3)
 
-   **Every test deletes what it created**, so the test Tab ends with a zero balance.
+   **Tests clean up after themselves.** Before and after each test, clean-up deletes the test Tab's test entries on the server, even if the test failed. It only deletes expenses whose description starts `E2E ` and payments dated 1 January 2000, so the test Tab ends with a zero balance.
 
-   **The suite runs as test accounts.** A rerunnable seed script creates two test users through Firebase's REST sign-up endpoint and pairs them into a test Tab in the same project. Their credentials are stored as GitHub Actions secrets.
+   **The suite runs as test accounts.** A rerunnable seed script (`npm run seed:test`) creates two test users through Firebase's REST sign-up endpoint and pairs them into a test Tab in the same project. Their credentials are stored as GitHub Actions secrets and in `.env.test`, which git ignores.
 
-   **Releases are gated on the suite.** Each push to `main` deploys to a preview channel, runs the suite against it, and promotes to live only if it passes. Every pull request gets its own preview channel, and the suite runs against it.
+   **Releases are gated on the suite.** Every pull request, and every push to `main`, deploys to its own preview channel, and the suite runs against it. A push to `main` reaches live only if the suite passes, and live gets exactly the version that was tested. All runs share one test Tab, so they queue for it. Terraform changes and Firestore rules aren't gated (item 1).
 
-   **Claude can run the suite on request.** It targets the live site by default, with a flag to point it at a preview channel or a local `?demo`.
-3. **Unsynced entries are visible.** An unsynced entry is one saved on this phone that hasn't reached the server yet.
-   - **Offline banner:** while there's no connection, a banner reads "You're offline. Changes are saved on this phone and will sync when you reconnect."
-   - **"Not synced" tag:** any history row whose write hasn't reached the server shows the tag. This includes edits and deletes made offline.
+   **Claude can run the suite on request.** `npm run test:e2e` tests the live site by default. `BASE_URL` points it at a preview channel or a local `?demo`. The demo has no sign-in or server, so the tests that need them are skipped there.
+3. **Unsynced entries are visible.** An unsynced entry is one saved on this phone that hasn't reached the server yet. Online, a save usually reaches the server within a second, so none of these appear unless it takes longer than that. Offline, they appear straight away.
+   - **Offline banner:** while there's no connection, including when the app is opened offline, a banner reads "You're offline. Changes are saved on this phone and will sync when you reconnect."
+   - **"Not synced" tag:** any history row whose write hasn't reached the server shows the tag. This includes edits and deletes made offline. A deleted entry stays in the history, struck through and tagged, until the delete syncs, even if the app is closed and reopened offline.
    - **Toast wording:** when a save hasn't synced, the toast says "Saved on this phone. Will sync when you're back online" instead of "Expense added".
    - **Balance:** the balance card includes unsynced entries, with a note such as "includes 2 not yet synced".
 4. **Several agents can work on the code at once.** This doesn't depend on item 3. Each agent has its own git worktree, branch and pull request, and works on one issue.
