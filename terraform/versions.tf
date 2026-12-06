@@ -18,6 +18,11 @@ terraform {
       source  = "hashicorp/google-beta"
       version = "~> 8.12"
     }
+    # Zips functions/ for upload.
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
   }
 }
 

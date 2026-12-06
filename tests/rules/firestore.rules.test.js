@@ -258,3 +258,49 @@ describe('entries', () => {
     await assertFails(setDoc(entryRef(ALEX), expense({ category: 'Groceries' })));
   });
 });
+
+describe('devices for notifications', () => {
+  const TOKEN = 'fcm-token-abc:123';
+  const tokenRef = (uid, id = TOKEN, hid = HID) => doc(db(uid), 'households', hid, 'pushTokens', id);
+  const device = (uid, over = {}) => ({ uid, token: TOKEN, updatedAt: serverTimestamp(), ...over });
+
+  test('a member can add their own device, stamped with the server’s time', async () => {
+    await seedTab();
+    await assertSucceeds(setDoc(tokenRef(ALEX), device(ALEX)));
+    await assertSucceeds(getDoc(tokenRef(ALEX)));
+  });
+
+  test('not for someone else, under another token’s name, with other fields or another time', async () => {
+    await seedTab();
+    await assertFails(setDoc(tokenRef(ALEX), device(SAM)));
+    await assertFails(setDoc(tokenRef(ALEX, 'other'), device(ALEX)));
+    await assertFails(setDoc(tokenRef(ALEX), device(ALEX, { name: 'Alex’s phone' })));
+    await assertFails(setDoc(tokenRef(ALEX), device(ALEX, { updatedAt: Timestamp.fromDate(new Date('2000-01-01')) })));
+  });
+
+  test('nobody outside the Tab can add one, or one in a Tab of one', async () => {
+    await seedTab();
+    await assertFails(setDoc(tokenRef(OUTSIDER), device(OUTSIDER)));
+  });
+
+  test('you can’t see or delete your partner’s devices', async () => {
+    await seedTab();
+    await seed(`households/${HID}/pushTokens/${TOKEN}`, { uid: SAM, token: TOKEN });
+    await assertFails(getDoc(tokenRef(ALEX)));
+    await assertFails(deleteDoc(tokenRef(ALEX)));
+    await assertFails(getDocs(collection(db(ALEX), 'households', HID, 'pushTokens')));
+    await assertSucceeds(deleteDoc(tokenRef(SAM)));
+  });
+
+  test('whoever signs in on a browser last takes its device over', async () => {
+    await seedTab();
+    await seed(`households/${HID}/pushTokens/${TOKEN}`, { uid: SAM, token: TOKEN });
+    await assertSucceeds(setDoc(tokenRef(ALEX), device(ALEX)));
+  });
+
+  test('you can list your own devices', async () => {
+    await seedTab();
+    await setDoc(tokenRef(ALEX), device(ALEX));
+    await assertSucceeds(getDocs(query(collection(db(ALEX), 'households', HID, 'pushTokens'), where('uid', '==', ALEX))));
+  });
+});

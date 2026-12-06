@@ -2,10 +2,10 @@ name: Terraform
 
 on:
   pull_request:
-    paths: ['terraform/**', 'firestore.rules', 'storage.rules', '.github/workflows/terraform.yml']
+    paths: ['terraform/**', 'functions/**', 'firestore.rules', 'storage.rules', '.github/workflows/terraform.yml']
   push:
     branches: [main]
-    paths: ['terraform/**', 'firestore.rules', 'storage.rules', '.github/workflows/terraform.yml']
+    paths: ['terraform/**', 'functions/**', 'firestore.rules', 'storage.rules', '.github/workflows/terraform.yml']
 
 permissions:
   contents: read
@@ -61,20 +61,23 @@ jobs:
           } > comment.md
           ../.github/scripts/upsert-comment.sh "$NUMBER" '<!-- terraform-plan -->' comment.md
       # Rulesets are replaced on every rules change, and terraform_data repoints
-      # the live release to the new one: both by design (see rules.tf). Anything
-      # else being deleted or replaced needs a person to look first.
+      # the live release to the new one: both by design (see rules.tf). The
+      # Cloud Functions' zipped code is replaced on every change to functions/
+      # (see functions.tf). Anything else being deleted or replaced needs a
+      # person to look first.
       - name: Refuse unexpected deletes and replacements
         run: |
           terraform show -json tfplan > plan.json
           unexpected=$(jq -r '.resource_changes[]
             | select(any(.change.actions[]; . == "delete"))
             | select(.type != "google_firebaserules_ruleset" and .type != "terraform_data")
+            | select(.address != "google_storage_bucket_object.functions")
             | "\(.address): \(.change.actions | join(" then "))"' plan.json)
           if [ -n "$unexpected" ]; then
             echo "::error::This plan deletes or replaces:%0A${unexpected//$'\n'/%0A}"
             exit 1
           fi
-          echo "Nothing deleted or replaced apart from rulesets."
+          echo "Nothing deleted or replaced apart from rulesets and the functions' code."
 
   apply:
     if: github.event_name == 'push'

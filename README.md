@@ -46,6 +46,8 @@ The Firebase config in the repo being public is fine: access is controlled by si
 ## Infrastructure
 The `halves-27d51` project is managed by Terraform, in [`terraform/`](terraform). [ADR 0001](docs/adr/0001-terraform-owns-all-infrastructure.md) explains why. To change it, open a pull request: GitHub Actions runs `terraform plan`, and merging to `main` runs `terraform apply`.
 
+Terraform also deploys the Cloud Function in [`functions/`](functions): merging a change there rebuilds it.
+
 This includes the security rules: merging a change to `firestore.rules` or `storage.rules` makes it live. Don't publish rules from the Firebase console or with `firebase deploy`.
 
 Grants on the billing account are the exception. CI can read them but not change them, so apply those locally.
@@ -196,6 +198,7 @@ firestore.rules          Security rules, published by Terraform on merge
 storage.rules            Storage security rules (header photos), published the same way
 firebase.json            Hosting's folder (public/), and the headers it sends: caching and the CSP
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
+functions/               Cloud Function that sends push notifications, deployed by Terraform
 scripts/                 One-off scripts, such as setting up the test accounts
 tests/e2e/               Browser tests: run with `npm run test:e2e`
 tests/*.test.js          Unit tests: run with `npm test`
@@ -209,4 +212,5 @@ CLAUDE.md                Guidance for Claude Code when working on this repo
 - `households/{id}/entries/{id}` contains `{ kind: "expense" | "settlement", description, amount, paidBy, shares, split, date }`.
   - `amount` and `shares` are **integer pence**. `shares` says how much of the amount is each person's responsibility, and the shares always add up to `amount`.
   - A settlement where A pays B £20 is stored as `paidBy: A, shares: { B: 2000 }`.
+- `households/{id}/pushTokens/{token}` contains `{ uid, token, updatedAt }`: one per browser that has turned notifications on. When an expense over £20 is added, the `notify-partner` Cloud Function ([`functions/`](functions)) sends a web push through Firebase Cloud Messaging to the other person's browsers.
 - Balance per person = what they paid − their shares. A positive balance means they are owed money.
