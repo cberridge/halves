@@ -1,27 +1,31 @@
 // Firebase implementation of the backend interface (see demo-backend.js for the same API in memory).
 // Firebase is loaded from Google's CDN so there is no build step. Bump FB_VERSION to upgrade.
-import { firebaseConfig } from './config.js';
+import { emulators, firebaseConfig, useEmulators } from './config.js';
 
 const FB_VERSION = '10.12.2';
 const CDN = `https://www.gstatic.com/firebasejs/${FB_VERSION}`;
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   signOut: fbSignOut, updateProfile, sendPasswordResetEmail,
 } = await import(`${CDN}/firebase-auth.js`);
 const {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
   serverTimestamp, arrayUnion, deleteField, waitForPendingWrites, writeBatch,
 } = await import(`${CDN}/firebase-firestore.js`);
 
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: emulators.projectId } : firebaseConfig);
 const auth = getAuth(app);
 // Persistent cache = works offline; writes queue and sync when back online.
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
+if (useEmulators) {
+  connectAuthEmulator(auth, `http://${emulators.host}:${emulators.ports.auth}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, emulators.host, emulators.ports.firestore);
+}
 
 const toUser = (u) => (u ? { uid: u.uid, name: u.displayName || u.email.split('@')[0], email: u.email } : null);
 
@@ -187,7 +191,11 @@ export function deleteEntries(householdId, entries) {
 // address changes too. The household's headerPhoto field holds the current file's path.
 // The Storage SDK is only loaded once it's needed, so starting the app doesn't wait for it.
 let storageSdk;
-const loadStorage = () => (storageSdk ??= import(`${CDN}/firebase-storage.js`).then((m) => ({ ...m, storage: m.getStorage(app) })));
+const loadStorage = () => (storageSdk ??= import(`${CDN}/firebase-storage.js`).then((m) => {
+  const storage = m.getStorage(app);
+  if (useEmulators) m.connectStorageEmulator(storage, emulators.host, emulators.ports.storage);
+  return { ...m, storage };
+}));
 
 /** Uploads a JPEG, makes it the Tab's photo and deletes the old one. Needs a connection. */
 export async function setHeaderPhoto(household, blob) {

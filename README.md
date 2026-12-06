@@ -168,9 +168,12 @@ Then:
 npm run test:e2e                                          # the live site
 BASE_URL=https://<preview address> npm run test:e2e       # a pull request's preview
 BASE_URL='http://localhost:8000/?demo' npm run test:e2e   # your working copy, with no Firebase
+npm run test:e2e:emulator                                 # your working copy, on the Firebase emulators (needs Java 21)
 ```
 
 A local run starts its own server, on the port in `BASE_URL`. If that port is in use, for example by `npm run serve`, it stops with an error rather than test whatever is there. Use another port, such as `http://localhost:8001/?demo`. To choose the port for `npm run serve`, use `PORT=8001 npm run serve`.
+
+The emulator run starts Firebase's Auth, Firestore and Storage emulators with this repo's rules, creates throwaway test users in them, and serves your working copy with `?emulator`, which points the app at the emulators. It covers everything, including two people syncing, without touching the real project. Pull requests run it as `emulator-tests`, and their `browser-tests` run only the `@smoke` tests against the preview.
 
 Tests against live and previews sign in as the test users, and delete what they add. They share one test Tab, so don't run two at once. Runs in GitHub Actions queue for each other, but they don't know about runs on your machine. Playwright is only for testing: the app itself still has no npm dependencies.
 

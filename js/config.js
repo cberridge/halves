@@ -10,3 +10,9 @@ export const firebaseConfig = {
 };
 
 export const isConfigured = !Object.values(firebaseConfig).some((v) => String(v).includes('REPLACE_ME'));
+
+// The Firebase emulators, for the browser tests (`npm run test:e2e:emulator`). The app uses them when
+// it's opened with ?emulator on localhost. The ports match firebase.emulators.json.
+export const emulators = { projectId: 'demo-halves', host: 'localhost', ports: { auth: 9099, firestore: 8180, storage: 9199 } };
+export const useEmulators = typeof location !== 'undefined'
+  && ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulator');

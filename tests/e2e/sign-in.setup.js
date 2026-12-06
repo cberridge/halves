@@ -11,7 +11,8 @@ import { authFile, credentials } from './test-tab.js';
 const AUTH_DB = 'firebaseLocalStorageDb';
 
 for (const as of ['TEST_USER_A', 'TEST_USER_B']) {
-  setup(`${as} signs in`, async ({ page }) => {
+  // @smoke: the smoke tests need the sessions this saves.
+  setup(`${as} signs in`, { tag: '@smoke' }, async ({ page }) => {
     const { email, password } = credentials(as);
     await page.goto('');
     await page.getByLabel('Email').fill(email);

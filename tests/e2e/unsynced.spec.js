@@ -81,7 +81,7 @@ test('a payment recorded offline shows as not synced until it syncs', async ({ p
   await expectOnServer(tab, []);
 });
 
-test('an entry counts as synced once the server has it, even if live updates are held up', async ({ page, context, demo, tab }) => {
+test('an entry counts as synced once the server has it, even if live updates are held up', { tag: '@smoke' }, async ({ page, context, demo, tab }) => {
   test.skip(demo, 'the demo has no server');
   const description = uniqueDescription('tolls');
   await openApp(page, { demo });
