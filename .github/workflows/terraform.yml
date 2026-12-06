@@ -51,10 +51,7 @@ jobs:
           NUMBER: ${{ github.event.number }}
         run: |
           terraform show -no-color tfplan > plan.txt
-          # The marker finds this comment again, so each push updates it rather than adding another.
-          marker='<!-- terraform-plan -->'
           {
-            echo "$marker"
             echo "Terraform plan for ${{ github.event.pull_request.head.sha }}. Merging applies it."
             echo
             echo '```'
@@ -62,13 +59,7 @@ jobs:
             head -c 60000 plan.txt
             echo '```'
           } > comment.md
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
-            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
-          if [ -n "$id" ]; then
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md > /dev/null
-          else
-            gh pr comment "$NUMBER" --body-file comment.md
-          fi
+          ../.github/scripts/upsert-comment.sh "$NUMBER" '<!-- terraform-plan -->' comment.md
       # Rulesets are replaced on every rules change, and terraform_data repoints
       # the live release to the new one: both by design (see rules.tf). Anything
       # else being deleted or replaced needs a person to look first.
