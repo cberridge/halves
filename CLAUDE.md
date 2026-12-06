@@ -24,6 +24,9 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - Keep the UI mobile-first: 48px minimum tap targets, 16px inputs (stops iOS zooming), and safe-area insets. Check light and dark mode.
 - UK English in UI copy, GBP, `en-GB` dates.
 
+## Changes a person must approve
+Changes to `firestore.rules`, `storage.rules`, `terraform/` or `.github/` take effect without the browser tests in front of them, so the required `human-approval` check fails until a person adds the `human-approved` label. Never add that label yourself. Say in your summary that the pull request is waiting for it.
+
 ## Changing Firestore rules
 Rules live in `firestore.rules` and `storage.rules`, and Terraform deploys them (`terraform/rules.tf`, `terraform/storage.tf`) when a pull request merges to `main`. Never publish them with `firebase deploy` or by pasting them into the console: Terraform wouldn't notice, and the live rules would stop matching the repo (ADR 0001).
 

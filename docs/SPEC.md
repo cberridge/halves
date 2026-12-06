@@ -62,7 +62,7 @@ v1 was never used for real, so there were no users to migrate. Items 1 to 3 were
    - **Each release gets its own service worker version.** The deploy sets it from the commit, so nobody bumps it by hand and two pull requests can't choose the same one.
    - **Only CI tests against the real backend while agents work in parallel.** There's one test Tab and CI queues for it, so agents test against `?demo` locally.
    - **`main` only accepts tested pull requests.** The `browser-tests` check must pass before a pull request merges. This is a GitHub setting, not code. Branches don't have to be up to date with `main` first: with only a few pull requests at a time, testing again after every merge would cost more than it catches.
-   - **Agents merge their own pull requests once `browser-tests` passes.** Merging deploys to live, so the check is what protects it. A pull request that the ticket says a person must approve, such as one that can't be undone, waits for that approval.
+   - **Agents merge their own pull requests once `browser-tests` passes.** Merging deploys to live, so the check is what protects it. A pull request that the ticket says a person must approve, such as one that can't be undone, waits for that approval. So does any change to the security rules, Terraform or GitHub Actions, which take effect without the browser tests: the `human-approval` check fails until a person adds the `human-approved` label.
 
 ## Roadmap: suggested Claude Code prompts
 Work through these one at a time in Claude Code from the repo root. Each one is a self-contained change.
