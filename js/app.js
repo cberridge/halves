@@ -197,17 +197,33 @@ function inviteCard() {
     </section>`;
 }
 
+/** How this device can install Halves: 'installed', 'prompt' (the browser offers it), 'ios' or 'manual'. */
+function installMethod() {
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return 'installed';
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return 'ios';
+  return deferredInstall ? 'prompt' : 'manual';
+}
+
+const IOS_INSTALL_STEPS = 'tap <strong>Share</strong> then <strong>Add to Home Screen</strong>';
+
 function installHint() {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (standalone || localStorage.getItem('hideInstallHint')) return '';
-  if (ios) {
-    return `<aside class="hint">Install Halves: tap <strong>Share</strong> then <strong>Add to Home Screen</strong>. <button class="link small" data-action="hide-hint">Dismiss</button></aside>`;
+  if (localStorage.getItem('hideInstallHint')) return '';
+  const dismiss = '<button class="link small" data-action="hide-hint">Dismiss</button>';
+  switch (installMethod()) {
+    case 'ios': return `<aside class="hint">Install Halves: ${IOS_INSTALL_STEPS}. ${dismiss}</aside>`;
+    case 'prompt': return `<aside class="hint">Install Halves on this device. <button class="link small" data-action="install">Install</button> ${dismiss}</aside>`;
+    default: return '';
   }
-  if (deferredInstall) {
-    return `<aside class="hint">Install Halves on this device. <button class="link small" data-action="install">Install</button> <button class="link small" data-action="hide-hint">Dismiss</button></aside>`;
+}
+
+/** The Settings sheet's install option, which stays there after the hint is dismissed. */
+function installSetting() {
+  switch (installMethod()) {
+    case 'prompt': return '<button class="btn secondary wide" data-action="install">Install Halves</button>';
+    case 'ios': return `<p class="hint">To install Halves, ${IOS_INSTALL_STEPS}.</p>`;
+    case 'manual': return '<p class="hint">To install Halves, open your browser’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>';
+    default: return '';
   }
-  return '';
 }
 
 function historyView() {
@@ -432,6 +448,7 @@ function openMenu() {
       <p>Sharing with <strong>${partner ? esc(nameOf(partner)) : 'nobody yet'}</strong></p>
       ${partner ? '' : `<button class="btn wide" data-action="share-invite">Share invite link</button>`}
       <button class="btn secondary wide" data-action="export-csv">Export as CSV</button>
+      ${installSetting()}
       <button class="btn danger wide" data-action="sign-out">Sign out</button>
       ${DEMO ? '<p class="muted small">Demo mode — nothing is saved.</p>' : ''}
     </div>`;
@@ -496,7 +513,7 @@ document.addEventListener('click', async (ev) => {
       return entry.kind === 'settlement' ? openSettle(entry) : openExpense(entry);
     }
     case 'hide-hint': localStorage.setItem('hideInstallHint', '1'); return render();
-    case 'install': deferredInstall?.prompt(); deferredInstall = null; return render();
+    case 'install': return install();
   }
 });
 
@@ -559,8 +576,25 @@ let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (ev) => {
   ev.preventDefault();
   deferredInstall = ev;
-  if (state.household) render();
+  rerenderInstall();
 });
+
+function rerenderInstall() {
+  if (state.household) render();
+  if ($('#menu-sheet').open) openMenu();
+}
+
+async function install() {
+  const prompt = deferredInstall;
+  if (!prompt) return;
+  // The browser lets each prompt be shown only once.
+  deferredInstall = null;
+  prompt.prompt();
+  await prompt.userChoice?.catch(() => {});
+  rerenderInstall();
+}
+
+window.addEventListener('appinstalled', () => { deferredInstall = null; rerenderInstall(); });
 
 if ('serviceWorker' in navigator && !DEMO) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
