@@ -19,7 +19,7 @@ function exportNames(source) {
   return [...names].sort();
 }
 
-const exportsOf = (file) => exportNames(readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8'));
+const exportsOf = (file) => exportNames(readFileSync(new URL(`../public/js/${file}`, import.meta.url), 'utf8'));
 
 test('exportNames finds every kind of export', () => {
   const source = 'export function a() {}\nexport async function b() {}\nexport const c = 1;\nexport { d, e as f };\nconst g = 1;';

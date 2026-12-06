@@ -21,7 +21,7 @@ Try it without any setup: run `npm run serve` and open <http://localhost:8000/?d
 3. **Build → Firestore Database → Create database.** Pick a location in Europe, e.g. `europe-west2` (London). You can't change this later. Start in **production mode**.
 4. Leave the Firestore **Rules** tab alone. Production mode blocks all access until Terraform publishes [`firestore.rules`](firestore.rules) (see [Infrastructure](#infrastructure)).
 5. **Project settings** (the cog) → **Your apps** → click the **`</>`** (Web) icon → register an app called `halves`. You don't need Firebase Hosting.
-   Copy the `firebaseConfig` values it shows into [`js/config.js`](js/config.js).
+   Copy the `firebaseConfig` values it shows into [`public/js/config.js`](public/js/config.js).
 
 Two people splitting bills will use a tiny fraction of Firebase's free quota. The app itself runs on the free Spark plan. Managing it with Terraform (see [Infrastructure](#infrastructure)) needs the pay-as-you-go Blaze plan, with an expected cost of about £0.
 
@@ -38,7 +38,7 @@ The Firebase config in the repo being public is fine: access is controlled by si
    - **Android:** open it in Chrome → ⋮ menu → **Install app** (or tap the in-app banner)
 
 ## Deploying updates
-1. Change the files. If you add one the app needs to start, add it to `SHELL` in `sw.js`. The deploy gives each release its own version, so installed apps pick it up.
+1. Change the files. If you add one the app needs to start, add it to `SHELL` in `public/sw.js`. The deploy gives each release its own version, so installed apps pick it up.
 2. Open a pull request. GitHub Actions posts a preview address on it, which lasts 7 days. **Previews use the real database**, so anything you add there is real. The [browser tests](#browser-tests) then run against the preview, and show up as the `browser-tests` check. The unit tests (`npm test`) run too, as the `unit-tests` check.
 3. Merge it. GitHub Actions deploys `main` to a preview of its own, runs the browser tests against that, and makes the same build live only if they pass. If they fail, the live site stays as it was.
 4. The app updates the next time it's opened. Sometimes it needs a second open, because the service worker serves the cached copy first.
@@ -179,20 +179,22 @@ Tests against live and previews sign in as the test users, and delete what they 
 
 ## Project layout
 ```
-index.html               App shell plus the sheets for adding expenses and settling up
-css/styles.css           All styles (light and dark)
-js/app.js                UI: rendering, forms, events
-js/money.js              Pure money logic in integer pence (unit tested)
-js/entries.js            The order entries are listed in, and what each means for you (unit tested)
-js/expense-form.js       Turns the expense sheet's values into an entry (unit tested)
-js/csv.js                Export as CSV (unit tested)
-js/firebase-backend.js   Auth and Firestore (SDK loaded from Google's CDN)
-js/demo-backend.js       In-memory fake backend, used with ?demo
-js/config.js             Your Firebase config
-sw.js                    Service worker (offline app shell)
+public/                  The site: Hosting deploys this folder and nothing else
+  index.html             App shell plus the sheets for adding expenses and settling up
+  css/styles.css         All styles (light and dark)
+  js/app.js              UI: rendering, forms, events
+  js/money.js            Pure money logic in integer pence (unit tested)
+  js/entries.js          The order entries are listed in, and what each means for you (unit tested)
+  js/expense-form.js     Turns the expense sheet's values into an entry (unit tested)
+  js/csv.js              Export as CSV (unit tested)
+  js/firebase-backend.js Auth and Firestore (SDK loaded from Google's CDN)
+  js/demo-backend.js     In-memory fake backend, used with ?demo
+  js/config.js           Your Firebase config
+  sw.js                  Service worker (offline app shell)
+  icons/, manifest.webmanifest
 firestore.rules          Security rules, published by Terraform on merge
 storage.rules            Storage security rules (header photos), published the same way
-firebase.json            Which files Firebase Hosting serves, and their caching
+firebase.json            Hosting's folder (public/), and the headers it sends: caching and the CSP
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 scripts/                 One-off scripts, such as setting up the test accounts
 tests/e2e/               Browser tests: run with `npm run test:e2e`

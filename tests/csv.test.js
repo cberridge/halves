@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csvCell, entriesCsv } from '../js/csv.js';
+import { csvCell, entriesCsv } from '../public/js/csv.js';
 
 test('cells are quoted, with quotes doubled', () => {
   assert.equal(csvCell('Pizza "night"'), '"Pizza ""night"""');
