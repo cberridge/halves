@@ -113,6 +113,21 @@
     </div>
   </dialog>
 
+  <!-- Settings → Delete all entries asks first -->
+  <dialog id="clear-sheet" class="sheet" aria-labelledby="clear-title">
+    <div>
+      <header class="sheet-head">
+        <button type="button" class="link" data-close autofocus>Cancel</button>
+        <h2 id="clear-title">Delete all entries?</h2>
+        <span></span>
+      </header>
+      <div class="stack">
+        <p id="clear-detail"></p>
+        <button type="button" class="btn danger wide" id="confirm-clear">Delete all entries</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Settings → Header photo opens the phone's photo picker (camera or library) through this. -->
   <input type="file" id="photo-input" accept="image/*" hidden>
 

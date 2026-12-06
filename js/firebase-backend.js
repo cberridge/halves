@@ -13,7 +13,7 @@ const {
 const {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
-  serverTimestamp, arrayUnion, deleteField, waitForPendingWrites,
+  serverTimestamp, arrayUnion, deleteField, waitForPendingWrites, writeBatch,
 } = await import(`${CDN}/firebase-firestore.js`);
 
 const app = initializeApp(firebaseConfig);
@@ -164,6 +164,22 @@ export function deleteEntry(householdId, entry) {
   const key = deletesPrefix(householdId) + entry.id;
   localStorage.setItem(key, JSON.stringify(entry));
   return deleteDoc(doc(db, 'households', householdId, 'entries', entry.id)).finally(() => forgetDeletes([key]));
+}
+
+const BATCH_LIMIT = 500; // Firestore's most writes in one batch
+
+/** Deletes several entries at once, in as few writes as Firestore allows. */
+export function deleteEntries(householdId, entries) {
+  const batches = [];
+  for (let i = 0; i < entries.length; i += BATCH_LIMIT) {
+    const chunk = entries.slice(i, i + BATCH_LIMIT);
+    const keys = chunk.map((e) => deletesPrefix(householdId) + e.id);
+    chunk.forEach((e, j) => localStorage.setItem(keys[j], JSON.stringify(e)));
+    const batch = writeBatch(db);
+    chunk.forEach((e) => batch.delete(doc(db, 'households', householdId, 'entries', e.id)));
+    batches.push(batch.commit().finally(() => forgetDeletes(keys)));
+  }
+  return Promise.all(batches);
 }
 
 // ---------- Header photo ----------

@@ -46,11 +46,14 @@ export async function saveEntry(hid, entry, u) {
   emitEntries();
 }
 
-export async function deleteEntry(hid, { id }) {
-  entries = entries.map((e) => (e.id === id ? { ...e, unsynced: true, deleted: true } : e));
+export const deleteEntry = (hid, entry) => deleteEntries(hid, [entry]);
+
+export async function deleteEntries(hid, toDelete) {
+  const ids = new Set(toDelete.map((e) => e.id));
+  entries = entries.map((e) => (ids.has(e.id) ? { ...e, unsynced: true, deleted: true } : e));
   emitEntries();
   await synced();
-  entries = entries.filter((e) => e.id !== id);
+  entries = entries.filter((e) => !ids.has(e.id));
   emitEntries();
 }
 
