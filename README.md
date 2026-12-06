@@ -46,7 +46,7 @@ The Firebase config in the repo being public is fine: access is controlled by si
 ## Infrastructure
 The `halves-27d51` project is managed by Terraform, in [`terraform/`](terraform). [ADR 0001](docs/adr/0001-terraform-owns-all-infrastructure.md) explains why. To change it, open a pull request: GitHub Actions runs `terraform plan`, and merging to `main` runs `terraform apply`.
 
-This includes the Firestore rules: merging a change to `firestore.rules` makes it live. Don't publish rules from the Firebase console or with `firebase deploy`.
+This includes the security rules: merging a change to `firestore.rules` or `storage.rules` makes it live. Don't publish rules from the Firebase console or with `firebase deploy`.
 
 Grants on the billing account are the exception. CI can read them but not change them, so apply those locally.
 
@@ -178,6 +178,7 @@ js/demo-backend.js       In-memory fake backend, used with ?demo
 js/config.js             Your Firebase config
 sw.js                    Service worker (offline app shell)
 firestore.rules          Security rules, published by Terraform on merge
+storage.rules            Storage security rules (header photos), published the same way
 firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 scripts/                 One-off scripts, such as setting up the test accounts
