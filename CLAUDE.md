@@ -43,7 +43,7 @@ Agents working at the same time each use their own git worktree (`git worktree a
 
 Issues live in GitHub Issues for `cberridge/halves`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
-Every change starts from an issue that describes it. Before writing code, find that issue, or create one and tell the user its number. Put `Closes #N` in the pull request description: the required `linked-issue` check fails without it.
+Every change starts from an issue that describes it. Before writing code, find that issue, or create one and tell the user its number. Put `Closes #N` in the pull request description: the required `linked-issue` check fails without it. A pull request that only changes files in `docs/` needs no issue, and it isn't deployed or tested.
 
 ### Triage labels
 

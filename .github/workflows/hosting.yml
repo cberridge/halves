@@ -16,9 +16,30 @@ env:
   DEPLOY_ACCOUNT: hosting-deploy@halves-27d51.iam.gserviceaccount.com
 
 jobs:
+  # A change that only touches docs/ doesn't change the hosted files
+  # (firebase.json leaves docs/ out), so it skips the deploy and the tests.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.check.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: check
+        run: .github/scripts/docs-only.sh
+        env:
+          BEFORE: ${{ github.event.before }}
+
   preview:
-    # Pull requests from forks can't sign in, so skip them.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: changes
+    # Pull requests from forks can't sign in, so skip them. Skipping this also
+    # skips the browser tests and the live deploy.
+    if: >-
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read
