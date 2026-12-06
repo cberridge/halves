@@ -31,7 +31,7 @@ Every rules change comes with tests in `tests/rules/`: what the change allows, a
 Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
-1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself, on the port in `BASE_URL`, and fails if something is already using that port. Pick another port if so, e.g. `http://localhost:8001/?demo`. The demo has no sign-in or sync, so tests that need them are skipped.
+1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself, on the port in `BASE_URL`, and fails if something is already using that port. Pick another port if so, e.g. `http://localhost:8001/?demo`. The demo has no sign-in or sync, so tests that need them are skipped. CI also runs this against `?demo` in Chromium and WebKit (the `demo-tests` check). To add WebKit locally, run `npx playwright install --with-deps webkit` once, then set `WEBKIT=1`.
 2. GitHub Actions runs the whole suite against the pull request's preview (the `browser-tests` check), and again on `main` before anything goes live. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
 3. The suite doesn't check how things look. Serve the app, open `?demo` at a 390×844 viewport, and look at the screens you changed in light and dark mode. Check there are no console errors.
 

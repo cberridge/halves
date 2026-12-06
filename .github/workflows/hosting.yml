@@ -89,8 +89,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           URL: ${{ steps.deploy.outputs.url }}
         run: |
-          gh pr comment "${{ github.event.number }}" --edit-last --create-if-none \
-            --body "Preview of ${{ github.event.pull_request.head.sha }}: $URL (expires after 7 days). It uses the real database."
+          echo "Preview of ${{ github.event.pull_request.head.sha }}: $URL (expires after 7 days). It uses the real database." > comment.md
+          .github/scripts/upsert-comment.sh "${{ github.event.number }}" '<!-- preview -->' comment.md
 
   browser-tests:
     needs: preview
