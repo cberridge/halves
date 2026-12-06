@@ -27,6 +27,10 @@ jobs:
     # Pull requests from forks can't sign in, so skip them.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud without a key
+      pull-requests: write # post the plan
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -40,7 +44,37 @@ jobs:
       - run: terraform init -lockfile=readonly
       - run: terraform validate
       # This identity can't write to the state bucket, so it can't take the lock.
-      - run: terraform plan -lock=false
+      - run: terraform plan -lock=false -out=tfplan
+      - name: Post the plan on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.number }}
+        run: |
+          terraform show -no-color tfplan > plan.txt
+          {
+            echo "Terraform plan for ${{ github.event.pull_request.head.sha }}. Merging applies it."
+            echo
+            echo '```'
+            # A comment can hold about 65,000 characters.
+            head -c 60000 plan.txt
+            echo '```'
+          } > comment.md
+          ../.github/scripts/upsert-comment.sh "$NUMBER" '<!-- terraform-plan -->' comment.md
+      # Rulesets are replaced on every rules change, and terraform_data repoints
+      # the live release to the new one: both by design (see rules.tf). Anything
+      # else being deleted or replaced needs a person to look first.
+      - name: Refuse unexpected deletes and replacements
+        run: |
+          terraform show -json tfplan > plan.json
+          unexpected=$(jq -r '.resource_changes[]
+            | select(any(.change.actions[]; . == "delete"))
+            | select(.type != "google_firebaserules_ruleset" and .type != "terraform_data")
+            | "\(.address): \(.change.actions | join(" then "))"' plan.json)
+          if [ -n "$unexpected" ]; then
+            echo "::error::This plan deletes or replaces:%0A${unexpected//$'\n'/%0A}"
+            exit 1
+          fi
+          echo "Nothing deleted or replaced apart from rulesets."
 
   apply:
     if: github.event_name == 'push'
