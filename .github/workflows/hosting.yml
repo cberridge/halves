@@ -48,6 +48,7 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.url }}
       version: ${{ steps.deploy.outputs.version }}
+      channel: ${{ steps.deploy.outputs.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
@@ -66,9 +67,18 @@ jobs:
         env:
           # One channel per commit on main, so re-running an old run can't test a newer build.
           CHANNEL: ${{ github.event_name == 'push' && format('main-{0}', github.sha) || format('pr-{0}', github.event.number) }}
+        # A site can have only 50 channels. cleanup-preview.yml and the live job delete them when
+        # they're done with, but say so plainly if the limit is reached anyway.
         run: |
           set -o pipefail
-          $FIREBASE hosting:channel:deploy "${CHANNEL:0:12}" --expires 7d --no-authorized-domains --json | tee deploy.json
+          channel="${CHANNEL:0:12}"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          if ! $FIREBASE hosting:channel:deploy "$channel" --expires 7d --no-authorized-domains --json | tee deploy.json; then
+            if grep -q 'channel quota reached' deploy.json; then
+              echo "::error::Firebase Hosting allows 50 preview channels and they're all in use. Delete old ones with: npx firebase-tools hosting:channel:list / hosting:channel:delete <name> --project halves-27d51"
+            fi
+            exit 1
+          fi
           url="$(jq -er '.result["halves-27d51"].url' deploy.json)"
           version="$(jq -er '.result["halves-27d51"].version | select(. != "")' deploy.json)"
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -127,3 +137,10 @@ jobs:
         env:
           VERSION: ${{ needs.preview.outputs.version }}
         run: $FIREBASE hosting:clone "halves-27d51:halves-27d51@$VERSION" halves-27d51:halves-27d51:live
+      # Live now has its own copy of this version, so the channel it was tested on isn't needed.
+      # A failure here doesn't matter: the channel expires on its own.
+      - name: Delete the main channel
+        continue-on-error: true
+        env:
+          CHANNEL: ${{ needs.preview.outputs.channel }}
+        run: $FIREBASE hosting:channel:delete "$CHANNEL" --force

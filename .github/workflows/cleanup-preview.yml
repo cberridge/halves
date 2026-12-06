@@ -1,0 +1,36 @@
+name: Clean up preview
+
+# A site can have only 50 Hosting channels, so a pull request's preview is
+# deleted as soon as it closes, merged or not.
+on:
+  pull_request:
+    types: [closed]
+
+env:
+  FIREBASE: npx --yes firebase-tools@15.38.1 --project halves-27d51 --non-interactive
+  WIF_PROVIDER: projects/110183822196/locations/global/workloadIdentityPools/github/providers/github
+  DEPLOY_ACCOUNT: hosting-deploy@halves-27d51.iam.gserviceaccount.com
+
+jobs:
+  delete-channel:
+    # Pull requests from forks never got a preview.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud without a key
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_ACCOUNT }}
+      # A docs-only pull request never had a channel, so a missing one is fine.
+      - name: Delete the pull request's channel
+        env:
+          CHANNEL: pr-${{ github.event.number }}
+        run: |
+          if $FIREBASE hosting:channel:list --json | grep -q "/channels/$CHANNEL\""; then
+            $FIREBASE hosting:channel:delete "$CHANNEL" --force
+          else
+            echo "No channel called $CHANNEL."
+          fi
