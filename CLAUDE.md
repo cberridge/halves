@@ -7,7 +7,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - `npm run test:rules`: tests `firestore.rules` and `storage.rules` on the Firebase emulators (needs Java 21). CI runs them as the required `rules-tests` check.
 - `npm run test:e2e:emulator`: the whole browser suite against the Firebase emulators (Auth, Firestore, Storage), with throwaway test users. Needs Java 21. CI runs it as the `emulator-tests` check.
 - `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
-- `npm run serve`: serve on http://localhost:8000, or another port with `PORT=8001 npm run serve`
+- `npm run serve`: serve on http://localhost:8000, or another port with `PORT=8001 npm run serve`. It sends the headers in `firebase.json`, as Hosting does.
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.
 
 ## Rules of the codebase
@@ -17,6 +17,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - **Relative paths only** (`./sw.js`, `icons/…`), so the app works unchanged on the live site, on preview channels and on localhost.
 - **Writes are fire-and-forget.** Firestore resolves writes only when the server acks them (never while offline). Don't `await` `saveEntry` or `deleteEntry` before closing a sheet. Use the `write()` helper in app.js.
 - **Escape user text** with `esc()` whenever it's interpolated into HTML.
+- **The Content-Security-Policy is in `firebase.json`.** No inline scripts, styles or event handlers. To load from or connect to a new origin, add it there. The browser tests fail on any CSP violation.
 - **Add new shell files to `SHELL` in `sw.js`.** Leave `VERSION` there alone: the deploy sets it from the commit, so every release reaches phones.
 - Firebase SDK version is pinned in `firebase-backend.js` (`FB_VERSION`). Upgrade it deliberately and test sign-in, offline add, and sync.
 - Keep the UI mobile-first: 48px minimum tap targets, 16px inputs (stops iOS zooming), and safe-area insets. Check light and dark mode.

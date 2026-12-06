@@ -18,6 +18,16 @@ export const test = base.extend({
     await use(tab);
     await tab?.clear();
   }, { auto: true }],
+
+  /** Fails any test whose page broke the Content-Security-Policy in firebase.json. */
+  cspViolations: [async ({ page }, use) => {
+    const violations = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && /Content Security Policy/i.test(msg.text())) violations.push(msg.text());
+    });
+    await use(violations);
+    expect(violations, 'the page broke the Content-Security-Policy').toEqual([]);
+  }, { auto: true }],
 });
 
 /** A description no other test uses, which clean-up recognises. */
