@@ -415,7 +415,8 @@ function openMenu() {
   const partner = partnerOf(hh, state.user.uid);
   $('#menu-body').innerHTML = `
     <div class="stack">
-      <p>Signed in as <strong>${esc(state.user.name)}</strong><br><span class="muted small">${esc(state.user.email)}</span></p>
+      <p>Signed in as <strong>${esc(myName())}</strong><br><span class="muted small">${esc(state.user.email)}</span></p>
+      <button class="btn secondary wide" data-action="change-name">Change name</button>
       <p>Sharing with <strong>${partner ? esc(nameOf(partner)) : 'nobody yet'}</strong></p>
       ${partner ? '' : `<button class="btn wide" data-action="share-invite">Share invite link</button>`}
       ${photoSetting()}
@@ -427,6 +428,47 @@ function openMenu() {
     </div>`;
   $('#menu-sheet').showModal();
 }
+
+// The name your partner sees. The Tab's copy is the one that counts; the sign-in profile follows it.
+const myName = () => state.household?.names?.[state.user.uid] || state.user.name;
+
+// ---------- Change name ----------
+const nameSheet = $('#name-sheet');
+const NAME_MAX = 40;
+
+function openChangeName() {
+  if (!navigator.onLine) return toast('Connect to the internet to change your name');
+  const f = $('#name-form');
+  f.elements.name.value = myName();
+  $('#name-error').textContent = '';
+  $('#menu-sheet').close();
+  nameSheet.showModal();
+  setTimeout(() => f.elements.name.select(), 50);
+}
+
+$('#name-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const name = form.elements.name.value.trim().replace(/\s+/g, ' ');
+  const err = $('#name-error');
+  if (!name) return (err.textContent = 'Enter your first name.');
+  if (name.length > NAME_MAX) return (err.textContent = `Keep it to ${NAME_MAX} characters.`);
+  if (name === myName()) return nameSheet.close();
+  // Both copies need the server, so wait for it rather than leave them disagreeing.
+  const save = form.querySelector('[type=submit]');
+  save.disabled = true;
+  try {
+    await backend.changeName(state.household, name);
+    state.user = { ...state.user, name };
+    nameSheet.close();
+    render();
+    toast('Name changed');
+  } catch (e) {
+    err.textContent = friendlyError(e);
+  } finally {
+    save.disabled = false;
+  }
+});
 
 // Entries that are still there, leaving out deletes that haven't synced yet.
 const liveEntries = () => state.entries.filter((e) => !e.deleted);
@@ -589,6 +631,7 @@ document.addEventListener('click', async (ev) => {
     case 'choose-photo': return needsConnection() || $('#photo-input').click();
     case 'remove-photo': return removePhoto();
     case 'clear-entries': return openClear();
+    case 'change-name': return openChangeName();
   }
 });
 

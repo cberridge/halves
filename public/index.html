@@ -114,6 +114,23 @@
     </div>
   </dialog>
 
+  <!-- Settings → Change name -->
+  <dialog id="name-sheet" class="sheet" aria-labelledby="name-title">
+    <form id="name-form" novalidate>
+      <header class="sheet-head">
+        <button type="button" class="link" data-close>Cancel</button>
+        <h2 id="name-title">Change name</h2>
+        <button type="submit" class="link strong">Save</button>
+      </header>
+      <label class="field">
+        <span>Your first name</span>
+        <input name="name" maxlength="40" autocomplete="given-name" required>
+      </label>
+      <p class="muted small">Your partner sees this name too.</p>
+      <p class="error" id="name-error" role="alert"></p>
+    </form>
+  </dialog>
+
   <!-- Settings → Delete all entries asks first -->
   <dialog id="clear-sheet" class="sheet" aria-labelledby="clear-title">
     <div>

@@ -64,17 +64,9 @@ v1 was never used for real, so there were no users to migrate. Items 1 to 3 were
    - **`main` only accepts tested pull requests.** The `browser-tests` check must pass before a pull request merges. This is a GitHub setting, not code. Branches don't have to be up to date with `main` first: with only a few pull requests at a time, testing again after every merge would cost more than it catches.
    - **Agents merge their own pull requests once `browser-tests` passes.** Merging deploys to live, so the check is what protects it. A pull request that the ticket says a person must approve, such as one that can't be undone, waits for that approval. So does any change to the security rules, Terraform or GitHub Actions, which take effect without the browser tests: the `human-approval` check fails until a person adds the `human-approved` label.
 
-## Roadmap: suggested Claude Code prompts
-Work through these one at a time in Claude Code from the repo root. Each one is a self-contained change.
-
-1. **Categories**: "Add an optional category to expenses (Groceries, Bills, Eating out, Transport, Home, Travel, Other) with an emoji each. Show it in the history row, let me filter the history by category, and add it to the CSV export. Update the Firestore rules and the demo data."
-2. **Monthly summary**: "Add a Summary view showing total spending per month and per category for the two of us, and how much each of us paid. Keep the maths in a pure, tested function in money.js."
-3. **Recurring bills**: "Add recurring expenses (monthly on a given day) for rent, utilities and subscriptions. Store templates in `households/{id}/recurring` and create any due entries when the app opens, idempotently, so both phones opening at once never creates duplicates (use a deterministic document ID per template + month). Add rules and tests."
-4. **Receipt photos** (the Storage bucket and rules from #42 already exist): "Let me attach a receipt photo to an expense using Firebase Storage. Compress it client-side to max 1600px JPEG first. Only household members can read or write it. Add Storage rules."
-5. **Search**: "Add a search box above the history that filters by description and amount."
-6. **Notifications**: "Notify my partner when I add an expense over £20, using Firebase Cloud Messaging web push. (Note: on iPhone this only works when the app is installed to the home screen.)"
-7. **Monzo/bank payment link**: "On Settle up, add a 'Pay with Monzo' button that opens a monzo.me link for the amount. Store each person's monzo.me username in the household `names` map."
-8. **Name changes**: "Let each person change their display name from Settings, updating both their Auth profile and `households/{id}.names`."
+## v3
+**Notifications**: "Notify my partner when I add an expense over £20, using Firebase Cloud Messaging web push. (Note: on iPhone this only works when the app is installed to the home screen.)"
+**Name changes**: "Let each person change their display name from Settings, updating both their Auth profile and `households/{id}.names`."
 
 ## Non-goals (for now)
 - More than two people per tab, or multiple tabs per person
