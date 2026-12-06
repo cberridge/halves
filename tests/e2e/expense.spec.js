@@ -104,3 +104,19 @@ test('edit an expense', async ({ page, demo, tab }) => {
   await expect.poll(() => balance(page)).toBe(before);
   await expectOnServer(tab, []);
 });
+
+test('an amount over £100,000 is refused before saving', async ({ page, demo, tab }) => {
+  const description = uniqueDescription('too much');
+  await openApp(page, { demo });
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = page.locator('#entry-sheet');
+  await expect(sheet.getByLabel('What for?')).toBeFocused();
+  await sheet.getByLabel('What for?').fill(description);
+  await sheet.getByLabel('Amount').fill('100000.01');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Amounts can be up to £100,000.00.');
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(entryRow(page, description)).toHaveCount(0);
+  await expectOnServer(tab, []);
+});

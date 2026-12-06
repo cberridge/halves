@@ -10,6 +10,16 @@ export function parsePence(input) {
   return Number(whole) * 100 + Number(frac.padEnd(2, '0'));
 }
 
+/** The largest amount one entry can have: £100,000. firestore.rules refuses anything bigger (validEntry). */
+export const MAX_PENCE = 10_000_000;
+
+/** Why an amount in pence can't be saved, or '' if it can. `example` goes in the "enter an amount" hint. */
+export function amountProblem(pence, example = '12.50') {
+  if (!(pence > 0)) return `Enter an amount, e.g. ${example}`;
+  if (pence > MAX_PENCE) return `Amounts can be up to ${formatPence(MAX_PENCE)}.`;
+  return '';
+}
+
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 
 /** Format integer pence as "£12.34". */

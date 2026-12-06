@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePence, formatPence, computeShares, computeBalances, summarise, settlementShares } from '../js/money.js';
+import { parsePence, formatPence, amountProblem, MAX_PENCE, computeShares, computeBalances, summarise, settlementShares } from '../js/money.js';
 
 const A = 'alice';
 const B = 'bob';
@@ -86,4 +86,13 @@ test('overpaying a settlement flips who owes', () => {
     { amount: 800, ...settlementShares(B, A, 800) },
   ];
   assert.deepEqual(summarise(computeBalances(entries, M)), { from: A, to: B, amount: 300 });
+});
+
+test('amounts must be more than nothing and at most £100,000, as the rules require', () => {
+  assert.equal(MAX_PENCE, 10_000_000);
+  assert.equal(amountProblem(1), '');
+  assert.equal(amountProblem(MAX_PENCE), '');
+  assert.equal(amountProblem(MAX_PENCE + 1), 'Amounts can be up to £100,000.00.');
+  assert.equal(amountProblem(0), 'Enter an amount, e.g. 12.50');
+  assert.equal(amountProblem(NaN, '20.00'), 'Enter an amount, e.g. 20.00');
 });
