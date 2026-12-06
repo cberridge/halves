@@ -1,5 +1,6 @@
 import { parsePence, formatPence, computeShares, computeBalances, summarise, settlementShares } from './money.js';
 import { compareEntries } from './entries.js';
+import { fitWithin, tabTitle } from './tab.js';
 import { isConfigured } from './config.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -15,6 +16,8 @@ const state = {
   showUnsynced: false, // see setEntries
   authMode: 'signin',
   busy: false,
+  photoPath: null, // the Tab's header photo, as household.headerPhoto has it
+  photoUrl: null, // where to show it from, once known
 };
 let backend;
 let unsubHousehold = () => {};
@@ -52,6 +55,9 @@ function friendlyError(err) {
     'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
     'auth/network-request-failed': 'You appear to be offline.',
     'permission-denied': 'You don’t have permission to do that.',
+    'storage/unauthorized': 'You don’t have permission to do that.',
+    'storage/retry-limit-exceeded': 'Couldn’t upload the photo. Check your connection and try again.',
+    'storage/canceled': 'The upload was cancelled.',
   };
   return map[code] || err?.message || 'Something went wrong.';
 }
@@ -166,9 +172,10 @@ function mainView() {
   if (unsynced) balanceHtml += `<p class="muted small">includes ${unsynced} not yet synced</p>`;
 
   return `
-    <header class="topbar">
-      <h1>Halves</h1>
-      <button class="icon-btn" data-action="open-menu" aria-label="Settings">
+    <header class="hero${state.photoUrl ? ' has-photo' : ''}">
+      ${state.photoUrl ? `<img class="hero-photo" src="${esc(state.photoUrl)}" alt="" crossorigin="anonymous">` : ''}
+      <h1>${esc(tabTitle(hh.names, hh.members, me))}</h1>
+      <button class="icon-btn hero-btn" data-action="open-menu" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
       </button>
     </header>
@@ -447,12 +454,24 @@ function openMenu() {
       <p>Signed in as <strong>${esc(state.user.name)}</strong><br><span class="muted small">${esc(state.user.email)}</span></p>
       <p>Sharing with <strong>${partner ? esc(nameOf(partner)) : 'nobody yet'}</strong></p>
       ${partner ? '' : `<button class="btn wide" data-action="share-invite">Share invite link</button>`}
+      ${photoSetting()}
       <button class="btn secondary wide" data-action="export-csv">Export as CSV</button>
       ${installSetting()}
       <button class="btn danger wide" data-action="sign-out">Sign out</button>
       ${DEMO ? '<p class="muted small">Demo mode — nothing is saved.</p>' : ''}
     </div>`;
   $('#menu-sheet').showModal();
+}
+
+function photoSetting() {
+  if (!state.household.headerPhoto) return '<button class="btn secondary wide" data-action="choose-photo">Add header photo</button>';
+  return `<div role="group" aria-labelledby="photo-label">
+    <p class="setting-label" id="photo-label">Header photo</p>
+    <div class="row-2">
+      <button class="btn secondary" data-action="choose-photo">Change photo</button>
+      <button class="btn secondary" data-action="remove-photo">Remove photo</button>
+    </div>
+  </div>`;
 }
 
 function exportCsv() {
@@ -479,6 +498,75 @@ async function shareInvite() {
   } catch (err) {
     if (err.name !== 'AbortError') toast('Couldn’t share. Copy the code instead.');
   }
+}
+
+// ---------- Header photo ----------
+const PHOTO_MAX_SIDE = 1200; // px
+const PHOTO_MAX_BYTES = 300 * 1024; // storage.rules allows up to 500 KB
+
+/** Follows household.headerPhoto: finds where to show it from, then redraws. */
+function followPhoto(hh) {
+  const path = hh?.headerPhoto || null;
+  if (path === state.photoPath) return;
+  state.photoPath = path;
+  state.photoUrl = null;
+  if (!path) return;
+  // Offline, before this phone has ever shown it, there's no address: keep the no-photo look.
+  backend.headerPhotoUrl(path).then((url) => {
+    if (state.photoPath !== path) return;
+    state.photoUrl = url;
+    render();
+  }, () => {});
+}
+
+// If the photo can't be shown (say it's offline and was never cached), fall back to the no-photo look.
+document.addEventListener('error', (ev) => {
+  if (!ev.target.classList?.contains('hero-photo')) return;
+  state.photoUrl = null;
+  render();
+}, true);
+
+/** Shrinks a photo to a JPEG small enough to upload quickly on mobile data. */
+async function compressPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, PHOTO_MAX_SIDE);
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  for (const quality of [0.82, 0.72, 0.6, 0.5]) {
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+    if (blob && blob.size <= PHOTO_MAX_BYTES) return blob;
+  }
+  throw new Error('That photo is too detailed to upload. Try another.');
+}
+
+const needsConnection = () => {
+  if (navigator.onLine) return false;
+  toast('Connect to the internet to change the header photo');
+  return true;
+};
+
+$('#photo-input').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  $('#menu-sheet').close();
+  const household = state.household;
+  let blob;
+  try {
+    blob = await compressPhoto(file);
+  } catch (err) {
+    return toast(err.message.startsWith('That photo') ? err.message : 'Couldn’t read that photo. Try another.');
+  }
+  // The upload carries on in the background: nothing waits for it.
+  toast('Uploading photo…');
+  backend.setHeaderPhoto(household, blob).then(() => toast('Header photo updated'), (err) => toast(friendlyError(err)));
+});
+
+function removePhoto() {
+  if (needsConnection() || !confirm('Remove the header photo?')) return;
+  $('#menu-sheet').close();
+  backend.removeHeaderPhoto(state.household).then(() => toast('Header photo removed'), (err) => toast(friendlyError(err)));
 }
 
 // ---------- Events ----------
@@ -514,6 +602,8 @@ document.addEventListener('click', async (ev) => {
     }
     case 'hide-hint': localStorage.setItem('hideInstallHint', '1'); return render();
     case 'install': return install();
+    case 'choose-photo': return needsConnection() || $('#photo-input').click();
+    case 'remove-photo': return removePhoto();
   }
 });
 
@@ -609,12 +699,14 @@ async function boot() {
     unsubHousehold(); unsubEntries();
     state.user = user;
     state.household = undefined;
+    followPhoto(null);
     setEntries([]);
     if (!user) return;
 
     let currentHid = null;
     unsubHousehold = backend.watchHousehold(user.uid, (hh) => {
       state.household = hh;
+      followPhoto(hh);
       // Starting or joining a tab shows up here before the server has accepted it. Wait until it has:
       // the rules would refuse to list entries, and a refused listener never recovers.
       if (hh?.id !== currentHid && !hh?.pending) {

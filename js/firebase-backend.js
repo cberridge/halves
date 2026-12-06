@@ -13,7 +13,7 @@ const {
 const {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
-  serverTimestamp, arrayUnion, waitForPendingWrites,
+  serverTimestamp, arrayUnion, deleteField, waitForPendingWrites,
 } = await import(`${CDN}/firebase-firestore.js`);
 
 const app = initializeApp(firebaseConfig);
@@ -164,4 +164,46 @@ export function deleteEntry(householdId, entry) {
   const key = deletesPrefix(householdId) + entry.id;
   localStorage.setItem(key, JSON.stringify(entry));
   return deleteDoc(doc(db, 'households', householdId, 'entries', entry.id)).finally(() => forgetDeletes([key]));
+}
+
+// ---------- Header photo ----------
+// Each Tab's photo is a file in Storage (see storage.rules), named afresh each time it changes so its
+// address changes too. The household's headerPhoto field holds the current file's path.
+// The Storage SDK is only loaded once it's needed, so starting the app doesn't wait for it.
+let storageSdk;
+const loadStorage = () => (storageSdk ??= import(`${CDN}/firebase-storage.js`).then((m) => ({ ...m, storage: m.getStorage(app) })));
+
+/** Uploads a JPEG, makes it the Tab's photo and deletes the old one. Needs a connection. */
+export async function setHeaderPhoto(household, blob) {
+  const { ref, uploadBytes, storage } = await loadStorage();
+  const path = `tabs/${household.id}/header-${Date.now()}.jpg`;
+  await uploadBytes(ref(storage, path), blob, { contentType: 'image/jpeg' });
+  await updateDoc(doc(db, 'households', household.id), { headerPhoto: path });
+  await deletePhoto(household.headerPhoto);
+}
+
+export async function removeHeaderPhoto(household) {
+  await updateDoc(doc(db, 'households', household.id), { headerPhoto: deleteField() });
+  await deletePhoto(household.headerPhoto);
+}
+
+async function deletePhoto(path) {
+  if (!path) return;
+  const { ref, deleteObject, storage } = await loadStorage();
+  // Someone may have deleted it already. A file left behind costs next to nothing.
+  await deleteObject(ref(storage, path)).catch(() => {});
+}
+
+// A photo's address is kept, so it can be shown offline: the service worker keeps the photo itself.
+const photoUrlPrefix = 'headerPhotoUrl:';
+
+/** The address to show a photo from. Asks the server the first time, which the rules allow only for members. */
+export async function headerPhotoUrl(path) {
+  const saved = localStorage.getItem(photoUrlPrefix + path);
+  if (saved) return saved;
+  const { ref, getDownloadURL, storage } = await loadStorage();
+  const url = await getDownloadURL(ref(storage, path));
+  Object.keys(localStorage).filter((k) => k.startsWith(photoUrlPrefix)).forEach((k) => localStorage.removeItem(k));
+  localStorage.setItem(photoUrlPrefix + path, url);
+  return url;
 }

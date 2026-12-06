@@ -2,7 +2,7 @@
 // screen doesn't prove that the server has them. Clean-up also goes through here, so it works
 // whatever state a failed test leaves the page in.
 import { fileURLToPath } from 'node:url';
-import { auth, findTab, firestore } from '../../scripts/firebase-rest.js';
+import { auth, deleteField, deleteFile, findTab, firestore, getDocument } from '../../scripts/firebase-rest.js';
 
 // Clean-up only ever deletes expenses whose description starts with this, and payments with this
 // date. The app gives every payment the same description, so the date is what marks a test's.
@@ -35,11 +35,20 @@ export async function openTestTab() {
       date: d.fields.date.stringValue,
     }));
   };
+  const headerPhoto = async () => (await getDocument(tab.path, user)).fields.headerPhoto?.stringValue ?? null;
   return {
     descriptions: async () => (await entries()).map((e) => e.description),
+    /** The path of the test Tab's header photo, or null. */
+    headerPhoto,
     async clear() {
       const mine = (await entries()).filter(isTestEntry);
       if (mine.length) await firestore('commit', { writes: mine.map((e) => ({ delete: e.path })) }, user);
+      // The test Tab never has a photo except during a test, so any photo is a test's.
+      const photo = await headerPhoto();
+      if (photo) {
+        await deleteField(tab.path, 'headerPhoto', user);
+        await deleteFile(photo, user).catch((err) => { if (err.status !== 404) throw err; });
+      }
     },
   };
 }
