@@ -7,9 +7,12 @@
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.js",
     "serve": "python3 -m http.server ${PORT:-8000}",
-    "seed:test": "node scripts/seed-test-accounts.js"
+    "seed:test": "node scripts/seed-test-accounts.js",
+    "test:rules": "npx --yes firebase-tools@15.38.1 emulators:exec --config firebase.emulators.json --project demo-halves --only firestore,storage 'node --test --test-concurrency=1 tests/rules/*.test.js'"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.65.2",
+    "firebase": "^13.4.0"
   }
 }

@@ -148,6 +148,14 @@ It creates the users and their Tab, then saves their emails and passwords in two
 
 Running it again skips anything that already exists.
 
+## Rules tests
+[`tests/rules/`](tests/rules) tests `firestore.rules` and `storage.rules` on the Firebase emulators, which need Java 21 (`sudo apt install openjdk-21-jre-headless` or similar). Then:
+```bash
+npm run test:rules
+```
+
+GitHub Actions runs them on every pull request as the `rules-tests` check. They matter more than most tests here, because a rules change goes live as soon as it merges.
+
 ## Browser tests
 [Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once:
 ```bash
@@ -184,6 +192,7 @@ terraform/               Google Cloud and Firebase setup, applied by GitHub Acti
 scripts/                 One-off scripts, such as setting up the test accounts
 tests/e2e/               Browser tests: run with `npm run test:e2e`
 tests/*.test.js          Unit tests: run with `npm test` (Node 18+)
+tests/rules/             Security rules tests on the emulators: `npm run test:rules`
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo
 ```

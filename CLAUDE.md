@@ -4,6 +4,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 
 ## Commands
 - `npm test`: unit tests for the pure modules in `js/` (Node's built-in test runner). CI runs them as the required `unit-tests` check.
+- `npm run test:rules`: tests `firestore.rules` and `storage.rules` on the Firebase emulators (needs Java 21). CI runs them as the required `rules-tests` check.
 - `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
 - `npm run serve`: serve on http://localhost:8000, or another port with `PORT=8001 npm run serve`
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.
@@ -24,6 +25,8 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 Rules live in `firestore.rules` and `storage.rules`, and Terraform deploys them (`terraform/rules.tf`, `terraform/storage.tf`) when a pull request merges to `main`. Never publish them with `firebase deploy` or by pasting them into the console: Terraform wouldn't notice, and the live rules would stop matching the repo (ADR 0001).
 
 **A rules change must keep working with the app that's live now.** Preview and live share one Firestore and one set of rules, and the rules go live as soon as the pull request merges. Phones can also still be running an older cached version. To tighten a rule, first ship the app change that stops relying on it.
+
+Every rules change comes with tests in `tests/rules/`: what the change allows, and what it still refuses.
 
 Mention it in your summary whenever the rules change.
 
