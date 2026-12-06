@@ -5,6 +5,8 @@ const VERSION = 'halves-dev';
 // Firebase's files have their version in the address, so they're kept from one release to the next.
 // Otherwise the app couldn't start offline straight after an update.
 const FIREBASE_CACHE = 'firebase-sdk';
+// The Tab's header photo, kept so it shows offline. Only the current one is kept.
+const PHOTO_CACHE = 'header-photo';
 // Add any new file the app needs to start.
 const SHELL = [
   './',
@@ -13,6 +15,7 @@ const SHELL = [
   './js/app.js',
   './js/money.js',
   './js/entries.js',
+  './js/tab.js',
   './js/config.js',
   './js/firebase-backend.js',
   './manifest.webmanifest',
@@ -28,7 +31,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FIREBASE_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ![VERSION, FIREBASE_CACHE, PHOTO_CACHE].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -50,6 +53,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // A header photo from Firebase Storage. Each photo has its own address, so one that's cached never changes.
+  // Only the file itself (alt=media): Storage's other requests, like asking for that address, need the network.
+  if (url.hostname === 'firebasestorage.googleapis.com' && url.searchParams.get('alt') === 'media') {
+    event.respondWith(
+      caches.open(PHOTO_CACHE).then(async (cache) => {
+        const hit = await cache.match(request);
+        if (hit) return hit;
+        const res = await fetch(request);
+        if (res.ok) {
+          await Promise.all((await cache.keys()).map((old) => cache.delete(old)));
+          await cache.put(request, res.clone());
+        }
+        return res;
+      }),
+    );
+    return;
+  }
+
   // Same-origin app files: serve from cache, refresh in the background (stale-while-revalidate).
   if (url.origin === self.location.origin) {
     event.respondWith(
@@ -63,5 +84,5 @@ self.addEventListener('fetch', (event) => {
       }),
     );
   }
-  // Everything else (Firestore, Auth) goes straight to the network.
+  // Everything else (Firestore, Auth, uploads) goes straight to the network.
 });

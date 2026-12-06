@@ -1,7 +1,7 @@
 // In-memory backend with the same API as firebase-backend.js.
 // Open the app with ?demo to use it: handy for UI work without touching real data.
 // To see unsynced entries, go offline in the browser's dev tools. They sync when you're back online.
-const me = { uid: 'demo-me', name: 'You', email: 'you@example.com' };
+const me = { uid: 'demo-me', name: 'Alex', email: 'alex@example.com' };
 const partner = { uid: 'demo-partner', name: 'Sam' };
 
 let household = { id: 'DEMO-CODE', members: [me.uid, partner.uid], names: { [me.uid]: me.name, [partner.uid]: partner.name } };
@@ -52,4 +52,36 @@ export async function deleteEntry(hid, { id }) {
   await synced();
   entries = entries.filter((e) => e.id !== id);
   emitEntries();
+}
+
+// Header photos stay in memory, as object URLs. Like the real thing, changing one needs a connection.
+const photos = new Map();
+const emitHousehold = () => hhSubs.forEach((cb) => cb({ ...household }));
+const online = () => { if (!navigator.onLine) throw Object.assign(new Error('You appear to be offline.'), { code: 'storage/retry-limit-exceeded' }); };
+
+function forgetPhoto(path) {
+  if (photos.has(path)) URL.revokeObjectURL(photos.get(path));
+  photos.delete(path);
+}
+
+export async function setHeaderPhoto(hh, blob) {
+  online();
+  const path = `tabs/${household.id}/header-${Date.now()}.jpg`;
+  photos.set(path, URL.createObjectURL(blob));
+  forgetPhoto(household.headerPhoto);
+  household = { ...household, headerPhoto: path };
+  emitHousehold();
+}
+
+export async function removeHeaderPhoto() {
+  online();
+  forgetPhoto(household.headerPhoto);
+  const { headerPhoto, ...rest } = household;
+  household = rest;
+  emitHousehold();
+}
+
+export async function headerPhotoUrl(path) {
+  if (!photos.has(path)) throw new Error('No such photo');
+  return photos.get(path);
 }
