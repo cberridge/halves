@@ -1,6 +1,6 @@
 // Just enough of Firebase's REST API for the seed script and the browser tests.
 // It signs in like the app does, so the Firestore rules apply.
-import { emulators, firebaseConfig } from '../js/config.js';
+import { emulators, firebaseConfig } from '../public/js/config.js';
 
 // `firebase emulators:exec` sets these, and then everything here talks to the emulators instead.
 const { FIREBASE_AUTH_EMULATOR_HOST: authHost, FIRESTORE_EMULATOR_HOST: firestoreHost, FIREBASE_STORAGE_EMULATOR_HOST: storageHost } = process.env;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstName, fitWithin, tabTitle } from '../js/tab.js';
+import { firstName, fitWithin, tabTitle } from '../public/js/tab.js';
 
 const members = ['me', 'them'];
 

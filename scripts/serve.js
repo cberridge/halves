@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { emulators } from '../js/config.js';
+import { emulators } from '../public/js/config.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { hosting } = JSON.parse(await readFile(join(root, 'firebase.json'), 'utf8'));

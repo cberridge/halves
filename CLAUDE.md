@@ -3,7 +3,7 @@
 Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules with **no build step and no npm runtime dependencies**. It uses Firebase Auth (email/password) and Firestore, and is hosted on Firebase Hosting at <https://halves-27d51.web.app>. Merging to `main` deploys it if the browser tests pass, and every pull request gets a preview address that uses the real database.
 
 ## Commands
-- `npm test`: unit tests for the pure modules in `js/` (Node's built-in test runner). CI runs them as the required `unit-tests` check.
+- `npm test`: unit tests for the pure modules in `public/js/` (Node's built-in test runner). CI runs them as the required `unit-tests` check.
 - `npm run test:rules`: tests `firestore.rules` and `storage.rules` on the Firebase emulators (needs Java 21). CI runs them as the required `rules-tests` check.
 - `npm run test:e2e:emulator`: the whole browser suite against the Firebase emulators (Auth, Firestore, Storage), with throwaway test users. Needs Java 21. CI runs it as the `emulator-tests` check.
 - `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
@@ -11,14 +11,15 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.
 
 ## Rules of the codebase
-- **Money is always integer pence.** Parse user input with `parsePence`, display with `formatPence`, and never do float arithmetic on pounds. All split and balance maths lives in `js/money.js` as pure functions with tests. Add a test for every behaviour change there.
+- **Money is always integer pence.** Parse user input with `parsePence`, display with `formatPence`, and never do float arithmetic on pounds. All split and balance maths lives in `public/js/money.js` as pure functions with tests. Add a test for every behaviour change there.
 - **Shares must add up to the amount exactly.** `firestore.rules` enforces this server-side, so any new entry shape has to be reflected in `validEntry()` in the rules.
 - **The backend interface is shared.** `firebase-backend.js` and `demo-backend.js` export the same functions. If you add one to one file, add it to the other (`tests/backends.test.js` checks). Entries from `watchEntries` carry `unsynced`, and `deleted` for a delete that hasn't synced yet, so skip `deleted` ones unless you're showing history. In the demo, going offline in dev tools creates unsynced entries.
 - **Relative paths only** (`./sw.js`, `icons/…`), so the app works unchanged on the live site, on preview channels and on localhost.
 - **Writes are fire-and-forget.** Firestore resolves writes only when the server acks them (never while offline). Don't `await` `saveEntry` or `deleteEntry` before closing a sheet. Use the `write()` helper in app.js.
 - **Escape user text** with `esc()` whenever it's interpolated into HTML.
 - **The Content-Security-Policy is in `firebase.json`.** No inline scripts, styles or event handlers. To load from or connect to a new origin, add it there. The browser tests fail on any CSP violation.
-- **Add new shell files to `SHELL` in `sw.js`.** Leave `VERSION` there alone: the deploy sets it from the commit, so every release reaches phones.
+- **The site is `public/`.** Hosting deploys only that folder, so everything the browser loads lives there, and nothing else does.
+- **Add new shell files to `SHELL` in `public/sw.js`.** Leave `VERSION` there alone: the deploy sets it from the commit, so every release reaches phones.
 - Firebase SDK version is pinned in `firebase-backend.js` (`FB_VERSION`). Upgrade it deliberately and test sign-in, offline add, and sync.
 - Keep the UI mobile-first: 48px minimum tap targets, 16px inputs (stops iOS zooming), and safe-area insets. Check light and dark mode.
 - UK English in UI copy, GBP, `en-GB` dates.

@@ -1,17 +1,8 @@
 {
   "hosting": {
-    "public": ".",
+    "public": "public",
     "ignore": [
-      "**/.*",
-      "**/.*/**",
-      "**/node_modules/**",
-      "*.json",
-      "*.md",
-      "*.rules",
-      "docs/**",
-      "scripts/**",
-      "terraform/**",
-      "tests/**"
+      "**/.*"
     ],
     "headers": [
       {
