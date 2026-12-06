@@ -675,7 +675,7 @@ document.addEventListener('submit', async (ev) => {
       await backend.joinHousehold(code, state.user);
       sessionStorage.removeItem('pendingJoin');
     } catch (e) {
-      $('#join-error').textContent = e.code === 'permission-denied' ? 'That invite code isn’t valid.' : friendlyError(e);
+      $('#join-error').textContent = e.code === 'permission-denied' ? 'That invite code isn’t valid, or that Tab already has two people.' : friendlyError(e);
       ev.target.querySelector('[type=submit]').disabled = false;
     } finally {
       state.busy = false;
