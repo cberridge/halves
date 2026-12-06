@@ -1,0 +1,236 @@
+// Tests firestore.rules against the Firestore emulator. Run with `npm run test:rules`.
+import { readFileSync } from 'node:fs';
+import { after, afterEach, before, describe, test } from 'node:test';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import {
+  arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc,
+  updateDoc, where,
+} from 'firebase/firestore';
+
+const ALEX = 'alex';
+const SAM = 'sam';
+const OUTSIDER = 'outsider';
+const HID = 'tab1';
+
+let env;
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-halves',
+    firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+after(() => env.cleanup());
+afterEach(() => env.clearFirestore());
+
+const db = (uid) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+const tabRef = (uid, hid = HID) => doc(db(uid), 'households', hid);
+const entryRef = (uid, id = 'e1') => doc(db(uid), 'households', HID, 'entries', id);
+
+/** Puts data in place without the rules. */
+async function seed(path, data) {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+}
+const seedTab = (members = [ALEX, SAM], extra = {}) =>
+  seed(`households/${HID}`, { members, names: Object.fromEntries(members.map((m) => [m, m])), ...extra });
+
+const expense = (overrides = {}) => ({
+  kind: 'expense',
+  description: 'Weekly shop',
+  amount: 1001,
+  paidBy: ALEX,
+  shares: { [ALEX]: 501, [SAM]: 500 },
+  split: { type: 'equal' },
+  date: '2026-12-06',
+  createdBy: ALEX,
+  createdAt: serverTimestamp(),
+  ...overrides,
+});
+
+describe('starting a Tab', () => {
+  test('you can start one with only yourself in it', async () => {
+    await assertSucceeds(setDoc(tabRef(ALEX), { members: [ALEX], names: { [ALEX]: 'Alex' }, createdAt: serverTimestamp() }));
+  });
+
+  test('you can’t put someone else in it', async () => {
+    await assertFails(setDoc(tabRef(ALEX), { members: [ALEX, SAM], names: { [ALEX]: 'Alex' } }));
+    await assertFails(setDoc(tabRef(ALEX), { members: [SAM], names: { [SAM]: 'Sam' } }));
+  });
+
+  test('you can’t name someone else, or add other fields', async () => {
+    await assertFails(setDoc(tabRef(ALEX), { members: [ALEX], names: { [ALEX]: 'Alex', [SAM]: 'Sam' } }));
+    await assertFails(setDoc(tabRef(ALEX), { members: [ALEX], names: { [ALEX]: 'Alex' }, headerPhoto: 'x' }));
+  });
+
+  test('you must be signed in', async () => {
+    await assertFails(setDoc(tabRef(null), { members: [], names: {} }));
+  });
+});
+
+describe('reading a Tab', () => {
+  test('anyone signed in can read a Tab by its ID (the invite code)', async () => {
+    await seedTab([ALEX]);
+    await assertSucceeds(getDoc(tabRef(OUTSIDER)));
+  });
+
+  test('nobody signed out can', async () => {
+    await seedTab();
+    await assertFails(getDoc(tabRef(null)));
+  });
+
+  test('you can find your own Tab, and only your own', async () => {
+    await seedTab();
+    const mine = (uid) => query(collection(db(uid), 'households'), where('members', 'array-contains', uid), limit(1));
+    await assertSucceeds(getDocs(mine(ALEX)));
+    await assertFails(getDocs(query(collection(db(OUTSIDER), 'households'))));
+  });
+
+  test('nobody can delete a Tab', async () => {
+    await seedTab();
+    await assertFails(deleteDoc(tabRef(ALEX)));
+  });
+});
+
+describe('joining a Tab', () => {
+  const join = (uid, name = uid) => updateDoc(tabRef(uid), { members: arrayUnion(uid), [`names.${uid}`]: name });
+
+  test('a second person can join', async () => {
+    await seedTab([ALEX]);
+    await assertSucceeds(join(SAM));
+  });
+
+  test('a third person can’t', async () => {
+    await seedTab();
+    await assertFails(join(OUTSIDER));
+  });
+
+  test('the joiner can only add themselves and their own name', async () => {
+    await seedTab([ALEX]);
+    await assertFails(updateDoc(tabRef(SAM), { members: arrayUnion(OUTSIDER), [`names.${OUTSIDER}`]: 'x' }));
+    await assertFails(updateDoc(tabRef(SAM), { members: arrayUnion(SAM), [`names.${SAM}`]: 'Sam', [`names.${ALEX}`]: 'x' }));
+    await assertFails(updateDoc(tabRef(SAM), { members: arrayUnion(SAM), [`names.${SAM}`]: 'Sam', headerPhoto: 'x' }));
+  });
+
+  test('the person who started it can’t join twice', async () => {
+    await seedTab([ALEX]);
+    await assertFails(updateDoc(tabRef(ALEX), { members: [ALEX, ALEX] }));
+  });
+});
+
+describe('changing a Tab', () => {
+  test('members can change their own name, and only theirs', async () => {
+    await seedTab();
+    await assertSucceeds(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: 'Al' }));
+    await assertFails(updateDoc(tabRef(ALEX), { [`names.${SAM}`]: 'Samuel' }));
+    await assertFails(updateDoc(tabRef(OUTSIDER), { [`names.${OUTSIDER}`]: 'x' }));
+  });
+
+  test('members can set the header photo to a file in their own Tab', async () => {
+    await seedTab();
+    await assertSucceeds(updateDoc(tabRef(ALEX), { headerPhoto: `tabs/${HID}/header-1733500000000.jpg` }));
+  });
+
+  test('the header photo must be a header file in this Tab', async () => {
+    await seedTab();
+    await assertFails(updateDoc(tabRef(ALEX), { headerPhoto: 'tabs/other/header-1.jpg' }));
+    await assertFails(updateDoc(tabRef(ALEX), { headerPhoto: `tabs/${HID}/receipt-1.jpg` }));
+    await assertFails(updateDoc(tabRef(ALEX), { headerPhoto: `tabs/${HID}/header-1.png` }));
+    await assertFails(updateDoc(tabRef(ALEX), { headerPhoto: 42 }));
+  });
+
+  test('members can remove the header photo', async () => {
+    await seedTab([ALEX, SAM], { headerPhoto: `tabs/${HID}/header-1.jpg` });
+    await assertSucceeds(updateDoc(tabRef(SAM), { headerPhoto: deleteField() }));
+  });
+
+  test('outsiders can’t change the header photo', async () => {
+    await seedTab();
+    await assertFails(updateDoc(tabRef(OUTSIDER), { headerPhoto: `tabs/${HID}/header-1.jpg` }));
+  });
+
+  test('members can’t change who is in the Tab', async () => {
+    await seedTab();
+    await assertFails(updateDoc(tabRef(ALEX), { members: [ALEX, OUTSIDER] }));
+  });
+});
+
+describe('entries', () => {
+  test('members can add, read, change and delete them', async () => {
+    await seedTab();
+    await assertSucceeds(setDoc(entryRef(ALEX), expense()));
+    await assertSucceeds(getDoc(entryRef(SAM)));
+    await assertSucceeds(updateDoc(entryRef(SAM), { description: 'Big shop', updatedAt: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(entryRef(SAM)));
+  });
+
+  test('outsiders can’t see or touch them', async () => {
+    await seedTab();
+    await seed(`households/${HID}/entries/e1`, expense({ createdAt: null }));
+    await assertFails(getDoc(entryRef(OUTSIDER)));
+    await assertFails(getDocs(collection(db(OUTSIDER), 'households', HID, 'entries')));
+    await assertFails(setDoc(entryRef(OUTSIDER, 'e2'), expense()));
+    await assertFails(deleteDoc(entryRef(OUTSIDER)));
+    await assertFails(getDoc(entryRef(null)));
+  });
+
+  test('a Tab with only one person can’t have entries yet', async () => {
+    await seedTab([ALEX]);
+    await assertFails(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 1001 } })));
+  });
+
+  test('a payment is stored as the payer paying the other person’s share', async () => {
+    await seedTab();
+    const { split, ...payment } = expense({
+      kind: 'settlement', description: 'Payment', paidBy: SAM, shares: { [ALEX]: 2000 }, amount: 2000, createdBy: SAM,
+    });
+    await assertSucceeds(setDoc(entryRef(SAM), payment));
+  });
+
+  test('shares must add up to the amount exactly', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 500, [SAM]: 500 } })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 502, [SAM]: 500 } })));
+    await assertSucceeds(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 1001 } })));
+  });
+
+  test('a change to an entry is checked the same way', async () => {
+    await seedTab();
+    await seed(`households/${HID}/entries/e1`, expense({ createdAt: null }));
+    await assertFails(updateDoc(entryRef(ALEX), { amount: 2000 }));
+    await assertSucceeds(updateDoc(entryRef(ALEX), { amount: 2000, shares: { [ALEX]: 1000, [SAM]: 1000 } }));
+  });
+
+  test('shares are whole pence, not negative, and only for members', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 500.5, [SAM]: 500.5 } })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 1101, [SAM]: -100 } })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ shares: { [ALEX]: 501, [SAM]: 400, [OUTSIDER]: 100 } })));
+  });
+
+  test('the amount is whole pence, more than nothing and at most £100,000', async () => {
+    await seedTab();
+    const of = (amount) => expense({ amount, shares: { [ALEX]: amount } });
+    await assertFails(setDoc(entryRef(ALEX), of(0)));
+    await assertFails(setDoc(entryRef(ALEX), of(10.5)));
+    await assertFails(setDoc(entryRef(ALEX), of(10_000_001)));
+    await assertSucceeds(setDoc(entryRef(ALEX), of(10_000_000)));
+  });
+
+  test('the description is 1 to 120 characters', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ description: '' })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ description: 'x'.repeat(121) })));
+    await assertSucceeds(setDoc(entryRef(ALEX), expense({ description: 'x'.repeat(120) })));
+  });
+
+  test('the payer is a member, the kind is known and the date is YYYY-MM-DD', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ paidBy: OUTSIDER })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ kind: 'refund' })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ date: '6/12/2026' })));
+  });
+
+  test('entries can’t carry other fields', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ category: 'Groceries' })));
+  });
+});
