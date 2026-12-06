@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Terraform publishes this file when a change to it merges to main. Don't publish it from the console.
+// Each Tab's header photo is tabs/{hid}/header-{milliseconds}.jpg. The household document's
+// headerPhoto field says which one is current; the app deletes the old file when it changes.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Only the Tab's two members, checked against the household in Firestore.
+    function isMember(hid) {
+      return request.auth != null
+        && request.auth.uid in firestore.get(/databases/(default)/documents/households/$(hid)).data.members;
+    }
+
+    match /tabs/{hid}/{file} {
+      allow read, delete: if isMember(hid);
+      // The app compresses photos to well under this before uploading.
+      allow create: if isMember(hid)
+        && file.matches('header-[0-9]+[.]jpg')
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size <= 500 * 1024;
+    }
+  }
+}

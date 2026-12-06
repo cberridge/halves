@@ -25,13 +25,14 @@ v1 was never used for real, so there were no users to migrate. Items 1 to 3 were
    - **Terraform owns everything except the site files and the sign-in settings**, imported from the existing `halves-27d51` project:
      - the project, the services it uses, the Firebase link and the web app
      - the Firestore database and its rules. Delete protection is on, and a daily backup is kept for 14 weeks. The app needs no custom indexes.
+     - the Storage bucket for Tabs' header photos (`halves-27d51-photos`) and its rules, `storage.rules`. It's a named bucket because Terraform can no longer create a project's default Firebase bucket. Storage rules read the household from Firestore, so Firebase Storage's service agent may read Firestore.
      - the Hosting site
      - Workload Identity Federation, so GitHub Actions signs in without a stored key. Pull requests get a service account that can only run `terraform plan`. Only `main` can apply, and a third account can only deploy Hosting.
      - a £1 budget, which emails at 50% and 100%. It doesn't cap spending.
      - a versioned GCS bucket for Terraform state
    - **Sign-in settings stay out of Terraform.** Managing them needs the upgrade to Identity Platform, which can't be undone and adds nothing Halves needs (#3). Email/password is the only sign-in method, and email enumeration protection is on. Changes made in the Firebase console aren't tracked.
    - **The project is on the Blaze plan.** The first `terraform apply` ran locally with your own `gcloud` login. Now every pull request shows a plan, and merging to `main` applies it.
-   - **Firestore rules deploy only through Terraform**, never through `firebase deploy`. They go live when the pull request merges, without waiting for the browser tests, so a rules change must keep working with the app that's already live.
+   - **Firestore and Storage rules deploy only through Terraform**, never through `firebase deploy`. They go live when the pull request merges, without waiting for the browser tests, so a rules change must keep working with the app that's already live.
    - **The Firebase CLI only uploads the site files.**
    - **The site lives at `halves-27d51.web.app`.** GitHub Pages is turned off.
    - **`firebase.json` sends every file with a no-cache header**, so phones always check for a newer version and a new release never installs stale files.
@@ -69,7 +70,7 @@ Work through these one at a time in Claude Code from the repo root. Each one is 
 1. **Categories**: "Add an optional category to expenses (Groceries, Bills, Eating out, Transport, Home, Travel, Other) with an emoji each. Show it in the history row, let me filter the history by category, and add it to the CSV export. Update the Firestore rules and the demo data."
 2. **Monthly summary**: "Add a Summary view showing total spending per month and per category for the two of us, and how much each of us paid. Keep the maths in a pure, tested function in money.js."
 3. **Recurring bills**: "Add recurring expenses (monthly on a given day) for rent, utilities and subscriptions. Store templates in `households/{id}/recurring` and create any due entries when the app opens, idempotently, so both phones opening at once never creates duplicates (use a deterministic document ID per template + month). Add rules and tests."
-4. **Receipt photos**: "Let me attach a receipt photo to an expense using Firebase Storage. Compress it client-side to max 1600px JPEG first. Only household members can read or write it. Add Storage rules."
+4. **Receipt photos** (the Storage bucket and rules from #42 already exist): "Let me attach a receipt photo to an expense using Firebase Storage. Compress it client-side to max 1600px JPEG first. Only household members can read or write it. Add Storage rules."
 5. **Search**: "Add a search box above the history that filters by description and amount."
 6. **Notifications**: "Notify my partner when I add an expense over £20, using Firebase Cloud Messaging web push. (Note: on iPhone this only works when the app is installed to the home screen.)"
 7. **Monzo/bank payment link**: "On Settle up, add a 'Pay with Monzo' button that opens a monzo.me link for the amount. Store each person's monzo.me username in the household `names` map."
