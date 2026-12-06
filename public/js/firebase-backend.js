@@ -71,6 +71,17 @@ export async function createHousehold(user) {
   return ref.id;
 }
 
+/**
+ * Changes the signed-in person's name in the Tab, which their partner sees, and in their sign-in profile.
+ * Needs a connection: it resolves once the server has both.
+ */
+export async function changeName(household, name) {
+  await Promise.all([
+    updateDoc(doc(db, 'households', household.id), { [`names.${auth.currentUser.uid}`]: name }),
+    updateProfile(auth.currentUser, { displayName: name }),
+  ]);
+}
+
 /** The household ID doubles as the invite code. */
 export async function joinHousehold(code, user) {
   const ref = doc(db, 'households', code.trim());

@@ -57,6 +57,13 @@ export async function deleteEntries(hid, toDelete) {
   emitEntries();
 }
 
+export async function changeName(hh, name) {
+  online();
+  user = { ...user, name };
+  household = { ...household, names: { ...household.names, [user.uid]: name } };
+  emitHousehold();
+}
+
 // Header photos stay in memory, as object URLs. Like the real thing, changing one needs a connection.
 const photos = new Map();
 const emitHousehold = () => hhSubs.forEach((cb) => cb({ ...household }));
