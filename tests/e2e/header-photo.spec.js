@@ -13,7 +13,7 @@ async function expectPhotoShown(page) {
   await expect.poll(() => photo(page).evaluate((img) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
 }
 
-test('the title is both first names, and either person can set and remove the header photo', async ({ page, browser, demo, tab }) => {
+test('the title is both first names, and either person can set and remove the header photo', { tag: '@smoke' }, async ({ page, browser, demo, tab }) => {
   const menu = page.locator('#menu-sheet');
   await openApp(page, { demo });
   await expect(hero(page).getByRole('heading', { level: 1 })).toHaveText(/^\S+ & \S+$/);

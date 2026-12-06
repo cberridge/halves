@@ -157,7 +157,7 @@ npm run test:rules
 GitHub Actions runs them on every pull request as the `rules-tests` check. They matter more than most tests here, because a rules change goes live as soon as it merges.
 
 ## Browser tests
-[Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once:
+[Playwright](https://playwright.dev) tests run the app in a phone-sized browser. Set them up once, with Node 24.12 or later (see `.nvmrc`):
 ```bash
 npm install
 npx playwright install --with-deps chromium   # asks for your password, to install system libraries
@@ -168,9 +168,12 @@ Then:
 npm run test:e2e                                          # the live site
 BASE_URL=https://<preview address> npm run test:e2e       # a pull request's preview
 BASE_URL='http://localhost:8000/?demo' npm run test:e2e   # your working copy, with no Firebase
+npm run test:e2e:emulator                                 # your working copy, on the Firebase emulators (needs Java 21)
 ```
 
 A local run starts its own server, on the port in `BASE_URL`. If that port is in use, for example by `npm run serve`, it stops with an error rather than test whatever is there. Use another port, such as `http://localhost:8001/?demo`. To choose the port for `npm run serve`, use `PORT=8001 npm run serve`.
+
+The emulator run starts Firebase's Auth, Firestore and Storage emulators with this repo's rules, creates throwaway test users in them, and serves your working copy with `?emulator`, which points the app at the emulators. It covers everything, including two people syncing, without touching the real project. Pull requests run it as `emulator-tests`, and their `browser-tests` run only the `@smoke` tests against the preview.
 
 Tests against live and previews sign in as the test users, and delete what they add. They share one test Tab, so don't run two at once. Runs in GitHub Actions queue for each other, but they don't know about runs on your machine. Playwright is only for testing: the app itself still has no npm dependencies.
 
@@ -180,7 +183,9 @@ index.html               App shell plus the sheets for adding expenses and settl
 css/styles.css           All styles (light and dark)
 js/app.js                UI: rendering, forms, events
 js/money.js              Pure money logic in integer pence (unit tested)
-js/entries.js            The order entries are listed in (unit tested)
+js/entries.js            The order entries are listed in, and what each means for you (unit tested)
+js/expense-form.js       Turns the expense sheet's values into an entry (unit tested)
+js/csv.js                Export as CSV (unit tested)
 js/firebase-backend.js   Auth and Firestore (SDK loaded from Google's CDN)
 js/demo-backend.js       In-memory fake backend, used with ?demo
 js/config.js             Your Firebase config
@@ -191,7 +196,7 @@ firebase.json            Which files Firebase Hosting serves, and their caching
 terraform/               Google Cloud and Firebase setup, applied by GitHub Actions
 scripts/                 One-off scripts, such as setting up the test accounts
 tests/e2e/               Browser tests: run with `npm run test:e2e`
-tests/*.test.js          Unit tests: run with `npm test` (Node 18+)
+tests/*.test.js          Unit tests: run with `npm test`
 tests/rules/             Security rules tests on the emulators: `npm run test:rules`
 docs/SPEC.md             Product spec and roadmap
 CLAUDE.md                Guidance for Claude Code when working on this repo

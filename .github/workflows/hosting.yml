@@ -89,8 +89,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           URL: ${{ steps.deploy.outputs.url }}
         run: |
-          gh pr comment "${{ github.event.number }}" --edit-last --create-if-none \
-            --body "Preview of ${{ github.event.pull_request.head.sha }}: $URL (expires after 7 days). It uses the real database."
+          echo "Preview of ${{ github.event.pull_request.head.sha }}: $URL (expires after 7 days). It uses the real database." > comment.md
+          .github/scripts/upsert-comment.sh "${{ github.event.number }}" '<!-- preview -->' comment.md
 
   browser-tests:
     needs: preview
@@ -106,12 +106,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
+      # The browsers are kept between runs. System libraries still install each time.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps --only-shell chromium
       # Don't upload test-results: this repo is public, and they can show what was typed at sign-in.
-      - run: npm run test:e2e
+      # A pull request runs only the @smoke tests here, the ones that need the real backend: the
+      # whole suite already ran against the emulators (emulator-tests). main runs everything.
+      - run: npm run test:e2e -- $GREP
         env:
+          GREP: ${{ github.event_name == 'pull_request' && '--grep @smoke' || '' }}
           BASE_URL: ${{ needs.preview.outputs.url }}
           TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
           TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}

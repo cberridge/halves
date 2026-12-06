@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { after, afterEach, before, describe, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
-  arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc,
+  Timestamp, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc,
   updateDoc, where,
 } from 'firebase/firestore';
 
@@ -67,9 +67,15 @@ describe('starting a Tab', () => {
 });
 
 describe('reading a Tab', () => {
-  test('anyone signed in can read a Tab by its ID (the invite code)', async () => {
+  test('anyone signed in can read a Tab waiting for its second person, by its ID (the invite code)', async () => {
     await seedTab([ALEX]);
     await assertSucceeds(getDoc(tabRef(OUTSIDER)));
+  });
+
+  test('once it has two people, only they can', async () => {
+    await seedTab();
+    await assertFails(getDoc(tabRef(OUTSIDER)));
+    await assertSucceeds(getDoc(tabRef(SAM)));
   });
 
   test('nobody signed out can', async () => {
@@ -195,8 +201,8 @@ describe('entries', () => {
   test('a change to an entry is checked the same way', async () => {
     await seedTab();
     await seed(`households/${HID}/entries/e1`, expense({ createdAt: null }));
-    await assertFails(updateDoc(entryRef(ALEX), { amount: 2000 }));
-    await assertSucceeds(updateDoc(entryRef(ALEX), { amount: 2000, shares: { [ALEX]: 1000, [SAM]: 1000 } }));
+    await assertFails(updateDoc(entryRef(ALEX), { amount: 2000, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(entryRef(ALEX), { amount: 2000, shares: { [ALEX]: 1000, [SAM]: 1000 }, updatedAt: serverTimestamp() }));
   });
 
   test('shares are whole pence, not negative, and only for members', async () => {
@@ -227,6 +233,24 @@ describe('entries', () => {
     await assertFails(setDoc(entryRef(ALEX), expense({ paidBy: OUTSIDER })));
     await assertFails(setDoc(entryRef(ALEX), expense({ kind: 'refund' })));
     await assertFails(setDoc(entryRef(ALEX), expense({ date: '6/12/2026' })));
+  });
+
+  test('an entry is added by the person signed in, at the server’s time', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ createdBy: SAM })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ createdAt: Timestamp.fromDate(new Date('2000-01-01')) })));
+    const { createdAt, ...undated } = expense();
+    await assertFails(setDoc(entryRef(ALEX), undated));
+  });
+
+  test('a change keeps who added it and when, and is stamped with the server’s time', async () => {
+    await seedTab();
+    await setDoc(entryRef(ALEX), expense());
+    await assertFails(updateDoc(entryRef(SAM), { createdBy: SAM, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(entryRef(SAM), { createdAt: Timestamp.fromDate(new Date('2000-01-01')), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(entryRef(SAM), { description: 'Big shop' }));
+    await assertFails(updateDoc(entryRef(SAM), { description: 'Big shop', updatedAt: Timestamp.fromDate(new Date('2000-01-01')) }));
+    await assertSucceeds(updateDoc(entryRef(SAM), { description: 'Big shop', updatedAt: serverTimestamp() }));
   });
 
   test('entries can’t carry other fields', async () => {

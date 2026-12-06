@@ -1,8 +1,16 @@
 // Just enough of Firebase's REST API for the seed script and the browser tests.
 // It signs in like the app does, so the Firestore rules apply.
-import { firebaseConfig } from '../js/config.js';
+import { emulators, firebaseConfig } from '../js/config.js';
 
-export const DB = `projects/${firebaseConfig.projectId}/databases/(default)/documents`;
+// `firebase emulators:exec` sets these, and then everything here talks to the emulators instead.
+const { FIREBASE_AUTH_EMULATOR_HOST: authHost, FIRESTORE_EMULATOR_HOST: firestoreHost, FIREBASE_STORAGE_EMULATOR_HOST: storageHost } = process.env;
+export const usingEmulators = Boolean(authHost && firestoreHost && storageHost);
+const AUTH = usingEmulators ? `http://${authHost}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
+const FIRESTORE = usingEmulators ? `http://${firestoreHost}` : 'https://firestore.googleapis.com';
+const STORAGE = usingEmulators ? `http://${storageHost}` : 'https://firebasestorage.googleapis.com';
+const projectId = usingEmulators ? emulators.projectId : firebaseConfig.projectId;
+
+export const DB = `projects/${projectId}/databases/(default)/documents`;
 
 async function call(method, url, body, authorization) {
   const res = await fetch(url, {
@@ -19,11 +27,11 @@ async function call(method, url, body, authorization) {
 const post = (url, body, idToken) => call('POST', url, body, idToken && `Bearer ${idToken}`);
 
 export const auth = (method, body) =>
-  post(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${firebaseConfig.apiKey}`, body);
+  post(`${AUTH}/v1/accounts:${method}?key=${firebaseConfig.apiKey}`, body);
 
 /** `parent` is the document to query under. Commits always go to the database root. */
 export const firestore = (method, body, user, parent = DB) =>
-  post(`https://firestore.googleapis.com/v1/${parent}:${method}`, body, user.idToken);
+  post(`${FIRESTORE}/v1/${parent}:${method}`, body, user.idToken);
 
 /** The user's Tab as { path, members }, or undefined if they aren't in one. */
 export async function findTab(user) {
@@ -38,13 +46,13 @@ export async function findTab(user) {
 }
 
 /** Reads a document by its full path, as findTab gives it. */
-export const getDocument = (path, user) => call('GET', `https://firestore.googleapis.com/v1/${path}`, undefined, `Bearer ${user.idToken}`);
+export const getDocument = (path, user) => call('GET', `${FIRESTORE}/v1/${path}`, undefined, `Bearer ${user.idToken}`);
 
 /** Deletes one field from a document. */
 export const deleteField = (path, field, user) =>
-  call('PATCH', `https://firestore.googleapis.com/v1/${path}?updateMask.fieldPaths=${field}`, { fields: {} }, `Bearer ${user.idToken}`);
+  call('PATCH', `${FIRESTORE}/v1/${path}?updateMask.fieldPaths=${field}`, { fields: {} }, `Bearer ${user.idToken}`);
 
 /** Deletes a file from the app's Storage bucket. storage.rules apply, as they do to the app. */
 export const deleteFile = (path, user) =>
-  call('DELETE', `https://firebasestorage.googleapis.com/v0/b/${firebaseConfig.storageBucket}/o/${encodeURIComponent(path)}`,
+  call('DELETE', `${STORAGE}/v0/b/${firebaseConfig.storageBucket}/o/${encodeURIComponent(path)}`,
     undefined, `Firebase ${user.idToken}`);

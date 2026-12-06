@@ -1,0 +1,29 @@
+name: Demo tests
+
+# The browser suite against ?demo, served from this checkout, in Chromium and in
+# WebKit (Safari's engine: iPhones are a main target). The demo needs no sign-in
+# or server, so this doesn't queue for the shared test Tab, and tests that need
+# them are skipped. browser-tests still runs everything against the preview.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  demo-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - run: npm run test:e2e
+        env:
+          BASE_URL: http://localhost:8000/?demo
+          WEBKIT: '1'
