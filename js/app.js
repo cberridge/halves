@@ -628,6 +628,7 @@ document.addEventListener('click', async (ev) => {
     }
     case 'hide-hint': localStorage.setItem('hideInstallHint', '1'); return render();
     case 'install': return install();
+    case 'reload': return location.reload();
     case 'choose-photo': return needsConnection() || $('#photo-input').click();
     case 'remove-photo': return removePhoto();
     case 'clear-entries': return openClear();
@@ -714,6 +715,10 @@ async function install() {
 window.addEventListener('appinstalled', () => { deferredInstall = null; rerenderInstall(); });
 
 if ('serviceWorker' in navigator && !DEMO) {
+  // A new release's service worker takes over as soon as it's installed (sw.js skips waiting), but
+  // this page is still the old version. Offer a reload, unless this is the very first install.
+  const hadWorker = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) $('#update-banner').hidden = false; });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 

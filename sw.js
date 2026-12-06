@@ -36,6 +36,18 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// /firebasejs/<version>/<file>.js
+const sdkVersion = (url) => new URL(url).pathname.split('/')[2];
+
+/** Keeps an SDK file, and drops any from other versions: once the app asks for a new one, it no longer needs them. */
+async function keepSdkFile(request, res) {
+  const cache = await caches.open(FIREBASE_CACHE);
+  await cache.put(request, res);
+  const version = sdkVersion(request.url);
+  const old = (await cache.keys()).filter((r) => sdkVersion(r.url) !== version);
+  await Promise.all(old.map((r) => cache.delete(r)));
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -45,8 +57,8 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
     event.respondWith(
       caches.match(request).then((hit) => hit || fetch(request).then((res) => {
-        const copy = res.clone();
-        caches.open(FIREBASE_CACHE).then((c) => c.put(request, copy));
+        // Only keep files that arrived: an error kept here would be served for ever.
+        if (res.ok) event.waitUntil(keepSdkFile(request, res.clone()));
         return res;
       })),
     );
