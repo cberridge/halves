@@ -35,7 +35,9 @@ export default defineConfig({
   },
   // Signing in through the form once per run, not per test, keeps under Firebase's limit on
   // checking passwords (#38). Every page then starts signed in as TEST_USER_A.
-  projects: demo ? [{ name: 'app' }] : [
+  // WEBKIT=1 also runs the demo in WebKit, Safari's engine, as CI does. It needs
+  // `npx playwright install --with-deps webkit` first.
+  projects: demo ? [{ name: 'app' }, ...(process.env.WEBKIT ? [{ name: 'webkit', use: { browserName: 'webkit' } }] : [])] : [
     { name: 'sign-in', testMatch: /\.setup\.js$/ },
     { name: 'app', dependencies: ['sign-in'], use: { storageState: authFile('TEST_USER_A') } },
   ],

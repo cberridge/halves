@@ -12,7 +12,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 ## Rules of the codebase
 - **Money is always integer pence.** Parse user input with `parsePence`, display with `formatPence`, and never do float arithmetic on pounds. All split and balance maths lives in `js/money.js` as pure functions with tests. Add a test for every behaviour change there.
 - **Shares must add up to the amount exactly.** `firestore.rules` enforces this server-side, so any new entry shape has to be reflected in `validEntry()` in the rules.
-- **The backend interface is shared.** `firebase-backend.js` and `demo-backend.js` export the same functions. If you add one to one file, add it to the other. Entries from `watchEntries` carry `unsynced`, and `deleted` for a delete that hasn't synced yet, so skip `deleted` ones unless you're showing history. In the demo, going offline in dev tools creates unsynced entries.
+- **The backend interface is shared.** `firebase-backend.js` and `demo-backend.js` export the same functions. If you add one to one file, add it to the other (`tests/backends.test.js` checks). Entries from `watchEntries` carry `unsynced`, and `deleted` for a delete that hasn't synced yet, so skip `deleted` ones unless you're showing history. In the demo, going offline in dev tools creates unsynced entries.
 - **Relative paths only** (`./sw.js`, `icons/…`), so the app works unchanged on the live site, on preview channels and on localhost.
 - **Writes are fire-and-forget.** Firestore resolves writes only when the server acks them (never while offline). Don't `await` `saveEntry` or `deleteEntry` before closing a sheet. Use the `write()` helper in app.js.
 - **Escape user text** with `esc()` whenever it's interpolated into HTML.
@@ -32,7 +32,7 @@ Every rules change comes with tests in `tests/rules/`: what the change allows, a
 Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
-1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself, on the port in `BASE_URL`, and fails if something is already using that port. Pick another port if so, e.g. `http://localhost:8001/?demo`. The demo has no sign-in or sync, so tests that need them are skipped.
+1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself, on the port in `BASE_URL`, and fails if something is already using that port. Pick another port if so, e.g. `http://localhost:8001/?demo`. The demo has no sign-in or sync, so tests that need them are skipped. CI also runs this against `?demo` in Chromium and WebKit (the `demo-tests` check). To add WebKit locally, run `npx playwright install --with-deps webkit` once, then set `WEBKIT=1`.
 2. GitHub Actions runs the whole suite against the pull request's preview (the `browser-tests` check), and again on `main` before anything goes live. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
 3. The suite doesn't check how things look. Serve the app, open `?demo` at a 390×844 viewport, and look at the screens you changed in light and dark mode. Check there are no console errors.
 

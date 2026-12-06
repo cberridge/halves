@@ -1,0 +1,32 @@
+# Proposes dependency updates as pull requests. Each ecosystem's updates come
+# as one weekly pull request, because every pull request queues for the one
+# shared test Tab in the browser tests.
+#
+# Not covered, so update these by hand: the Firebase SDK (FB_VERSION in
+# js/firebase-backend.js, an address on Google's CDN) and firebase-tools
+# (pinned in the workflows and package.json scripts).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+
+  - package-ecosystem: terraform
+    directory: /terraform
+    schedule:
+      interval: weekly
+    groups:
+      terraform:
+        patterns: ['*']

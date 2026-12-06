@@ -2,7 +2,7 @@
 // Firebase is loaded from Google's CDN so there is no build step. Bump FB_VERSION to upgrade.
 import { firebaseConfig } from './config.js';
 
-const FB_VERSION = '10.12.2';
+const FB_VERSION = '13.4.0';
 const CDN = `https://www.gstatic.com/firebasejs/${FB_VERSION}`;
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);

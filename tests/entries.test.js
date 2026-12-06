@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareEntries } from '../js/entries.js';
+import { compareEntries, lentOrBorrowed } from '../js/entries.js';
 
 const at = (seconds, nanoseconds = 0) => ({ seconds, nanoseconds });
 const sorted = (entries) => [...entries].sort(compareEntries).map((e) => e.id);
@@ -26,4 +26,19 @@ test('an entry with no createdAt is the newest for its date, but not for later d
 test('newest first is the exact reverse of oldest first', () => {
   const entries = [3, 1, 4, 2].map((n) => ({ id: n, date: '2026-12-02', createdAt: at(n) }));
   assert.deepEqual([...entries].sort((a, b) => compareEntries(b, a)).map((e) => e.id), sorted(entries).reverse());
+});
+
+test('lentOrBorrowed: if you paid, you lent the other person their share', () => {
+  const e = { paidBy: 'me', shares: { me: 600, them: 400 } };
+  assert.deepEqual(lentOrBorrowed(e, 'me'), { lent: true, pence: 400 });
+});
+
+test('lentOrBorrowed: if they paid, you borrowed your own share', () => {
+  const e = { paidBy: 'them', shares: { me: 600, them: 400 } };
+  assert.deepEqual(lentOrBorrowed(e, 'me'), { lent: false, pence: 600 });
+});
+
+test('lentOrBorrowed: nothing either way when the payer covers it all', () => {
+  assert.deepEqual(lentOrBorrowed({ paidBy: 'me', shares: { me: 1000, them: 0 } }, 'me'), { lent: true, pence: 0 });
+  assert.deepEqual(lentOrBorrowed({ paidBy: 'them', shares: { them: 1000 } }, 'me'), { lent: false, pence: 0 });
 });
