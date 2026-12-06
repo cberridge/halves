@@ -95,3 +95,10 @@ export async function headerPhotoUrl(path) {
   if (!photos.has(path)) throw new Error('No such photo');
   return photos.get(path);
 }
+
+// Notifications: the demo pretends they're on or off, so Settings can be tried without Firebase.
+let pushOn = false;
+export const pushEnabled = () => pushOn;
+export async function enablePush() { online(); pushOn = true; }
+export async function disablePush() { pushOn = false; }
+export async function refreshPush() {}

@@ -4,6 +4,7 @@ import { parseExpense, previewShares } from './expense-form.js';
 import { entriesCsv } from './csv.js';
 import { fitWithin, tabTitle } from './tab.js';
 import { isConfigured } from './config.js';
+import { browserEnv, pushAvailability } from './push.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -60,6 +61,7 @@ function friendlyError(err) {
     'storage/unauthorized': 'You don’t have permission to do that.',
     'storage/retry-limit-exceeded': 'Couldn’t upload the photo. Check your connection and try again.',
     'storage/canceled': 'The upload was cancelled.',
+    'messaging/permission-blocked': 'Notifications are blocked for Halves in your browser’s settings.',
   };
   return map[code] || err?.message || 'Something went wrong.';
 }
@@ -419,6 +421,7 @@ function openMenu() {
       <button class="btn secondary wide" data-action="change-name">Change name</button>
       <p>Sharing with <strong>${partner ? esc(nameOf(partner)) : 'nobody yet'}</strong></p>
       ${partner ? '' : `<button class="btn wide" data-action="share-invite">Share invite link</button>`}
+      ${notifySetting(partner)}
       ${photoSetting()}
       <button class="btn secondary wide" data-action="export-csv">Export as CSV</button>
       ${installSetting()}
@@ -492,6 +495,52 @@ $('#confirm-clear').addEventListener('click', () => {
   write(backend.deleteEntries(state.household.id, liveEntries()), 'All entries deleted');
   clearSheet.close();
 });
+
+// ---------- Notifications ----------
+const NOTIFY_OVER = '£20'; // functions/notify.js has the threshold
+
+function notifySetting(partner) {
+  if (!partner) return '';
+  const them = esc(nameOf(partner));
+  switch (DEMO ? 'available' : pushAvailability(browserEnv())) {
+    case 'available': return `<label class="toggle"><span>Notify me when ${them} adds an expense over ${NOTIFY_OVER}</span>
+      <input type="checkbox" role="switch" data-action="toggle-push" ${backend.pushEnabled(state.household) ? 'checked' : ''}></label>`;
+    case 'install-first': return `<p class="hint">To be notified when ${them} adds an expense, add Halves to your Home Screen first.</p>`;
+    case 'blocked': return `<p class="hint">Notifications are blocked for Halves. To be told when ${them} adds an expense, allow them in your browser’s settings.</p>`;
+    default: return '';
+  }
+}
+
+async function togglePush(input) {
+  const household = state.household;
+  if (!input.checked) {
+    backend.disablePush(household).catch(() => {});
+    return toast('Notifications off');
+  }
+  if (!navigator.onLine) {
+    input.checked = false;
+    return toast('Connect to the internet to turn on notifications');
+  }
+  input.disabled = true;
+  try {
+    if (!DEMO) {
+      // Browsers only ask from a tap, so this must come before anything else is awaited.
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        input.checked = false;
+        if (permission === 'denied' && $('#menu-sheet').open) openMenu();
+        return;
+      }
+    }
+    await backend.enablePush(household);
+    toast(`You’ll be notified when ${nameOf(partnerOf(household, state.user.uid))} adds an expense over ${NOTIFY_OVER}`);
+  } catch (err) {
+    input.checked = false;
+    toast(friendlyError(err));
+  } finally {
+    input.disabled = false;
+  }
+}
 
 function photoSetting() {
   if (!state.household.headerPhoto) return '<button class="btn secondary wide" data-action="choose-photo">Add header photo</button>';
@@ -632,6 +681,7 @@ document.addEventListener('click', async (ev) => {
     case 'remove-photo': return removePhoto();
     case 'clear-entries': return openClear();
     case 'change-name': return openChangeName();
+    case 'toggle-push': return togglePush(el);
   }
 });
 
@@ -745,6 +795,7 @@ async function boot() {
         unsubEntries();
         currentHid = hh?.id || null;
         if (hh) unsubEntries = backend.watchEntries(hh.id, setEntries, (e) => toast(friendlyError(e)));
+        if (hh) backend.refreshPush(hh).catch(() => {});
       }
       render();
     }, (e) => toast(friendlyError(e)));
