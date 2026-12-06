@@ -1,15 +1,19 @@
 import { test as base, expect } from '@playwright/test';
-import { credentials, openTestTab, PAYMENT_DATE, PREFIX } from './test-tab.js';
+import { authFile, openTestTab, PAYMENT_DATE, PREFIX } from './test-tab.js';
 
-export { expect };
+export { authFile, expect };
 
 export const test = base.extend({
   /** True against ?demo, which has no sign-in, no server and some sample entries. */
-  demo: async ({ baseURL }, use) => use(new URL(baseURL).searchParams.has('demo')),
+  demo: [false, { scope: 'worker', option: true }],
 
-  /** The test Tab on the server (null in the demo), cleared before and after each test. */
-  tab: [async ({ demo }, use) => {
-    const tab = demo ? null : await openTestTab();
+  /** The test Tab on the server (null in the demo). Signed in to once per worker, not per test. */
+  testTab: [async ({ demo }, use) => {
+    await use(demo ? null : await openTestTab());
+  }, { scope: 'worker' }],
+
+  /** The test Tab, cleared before and after each test. */
+  tab: [async ({ testTab: tab }, use) => {
     await tab?.clear();
     await use(tab);
     await tab?.clear();
@@ -19,17 +23,14 @@ export const test = base.extend({
 /** A description no other test uses, which clean-up recognises. */
 export const uniqueDescription = (what) => `${PREFIX}${what} ${Date.now()}`;
 
-/** Opens the app, signs in if it isn't the demo, and waits for the Tab. */
-export async function openApp(page, { demo, as = 'TEST_USER_A' }) {
+/**
+ * Opens the app and waits for the Tab. Pages start signed in as TEST_USER_A (see sign-in.setup.js);
+ * for the other person, open the page in `browser.newContext({ storageState: authFile('TEST_USER_B') })`.
+ */
+export async function openApp(page, { demo }) {
   page.on('dialog', (d) => d.accept()); // "Delete this expense?"
   // Not '/', which would drop ?demo from the address.
   await page.goto('');
-  if (!demo) {
-    const { email, password } = credentials(as);
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-  }
   await expect(page.getByRole('button', { name: 'Add expense' })).toBeVisible();
   // The demo's sample entries arrive just after the first draw.
   if (demo) await expect(page.locator('.entry').first()).toBeVisible();

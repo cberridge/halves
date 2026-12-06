@@ -1,6 +1,7 @@
 // The test Tab as the server sees it. The app's writes happen in the background, so what's on
 // screen doesn't prove that the server has them. Clean-up also goes through here, so it works
 // whatever state a failed test leaves the page in.
+import { fileURLToPath } from 'node:url';
 import { auth, findTab, firestore } from '../../scripts/firebase-rest.js';
 
 // Clean-up only ever deletes expenses whose description starts with this, and payments with this
@@ -15,6 +16,10 @@ export function credentials(key) {
   return { email, password };
 }
 
+/** Where sign-in.setup.js saves a test user's session. It's under test-results, which isn't uploaded or committed. */
+export const authFile = (key) => fileURLToPath(new URL(`../../test-results/.auth/${key}.json`, import.meta.url));
+
+/** Signs in over REST, so call it once per run: Firebase limits how often a project can check passwords. */
 export async function openTestTab() {
   const session = await auth('signInWithPassword', { ...credentials('TEST_USER_A'), returnSecureToken: true });
   const user = { uid: session.localId, idToken: session.idToken };

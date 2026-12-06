@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
+import { authFile } from './test-tab.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -12,6 +13,8 @@ if (existsSync(`${root}.env.test`)) process.loadEnvFile(`${root}.env.test`);
 const baseURL = process.env.BASE_URL || 'https://halves-27d51.web.app/';
 const { hostname, port } = new URL(baseURL);
 const local = ['localhost', '127.0.0.1'].includes(hostname);
+// The demo has no sign-in, so it needs no saved sessions.
+const demo = new URL(baseURL).searchParams.has('demo');
 
 export default defineConfig({
   testDir: '.',
@@ -28,7 +31,14 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     // A trace would record the test users' passwords.
     trace: 'off',
+    demo,
   },
+  // Signing in through the form once per run, not per test, keeps under Firebase's limit on
+  // checking passwords (#38). Every page then starts signed in as TEST_USER_A.
+  projects: demo ? [{ name: 'app' }] : [
+    { name: 'sign-in', testMatch: /\.setup\.js$/ },
+    { name: 'app', dependencies: ['sign-in'], use: { storageState: authFile('TEST_USER_A') } },
+  ],
   webServer: local ? {
     command: 'npm run serve',
     cwd: root,
