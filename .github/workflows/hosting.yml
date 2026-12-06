@@ -116,8 +116,11 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps --only-shell chromium
       # Don't upload test-results: this repo is public, and they can show what was typed at sign-in.
-      - run: npm run test:e2e
+      # A pull request runs only the @smoke tests here, the ones that need the real backend: the
+      # whole suite already ran against the emulators (emulator-tests). main runs everything.
+      - run: npm run test:e2e -- $GREP
         env:
+          GREP: ${{ github.event_name == 'pull_request' && '--grep @smoke' || '' }}
           BASE_URL: ${{ needs.preview.outputs.url }}
           TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
           TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}

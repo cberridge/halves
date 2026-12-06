@@ -5,6 +5,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 ## Commands
 - `npm test`: unit tests for the pure modules in `js/` (Node's built-in test runner). CI runs them as the required `unit-tests` check.
 - `npm run test:rules`: tests `firestore.rules` and `storage.rules` on the Firebase emulators (needs Java 21). CI runs them as the required `rules-tests` check.
+- `npm run test:e2e:emulator`: the whole browser suite against the Firebase emulators (Auth, Firestore, Storage), with throwaway test users. Needs Java 21. CI runs it as the `emulator-tests` check.
 - `npm run test:e2e`: browser tests in `tests/e2e`, against the live site unless `BASE_URL` is set
 - `npm run serve`: serve on http://localhost:8000, or another port with `PORT=8001 npm run serve`. It sends the headers in `firebase.json`, as Hosting does.
 - `http://localhost:8000/?demo`: run the UI against the in-memory `demo-backend.js`, with no Firebase needed. Use this for any UI work.
@@ -33,13 +34,13 @@ Mention it in your summary whenever the rules change.
 
 ## Verifying UI changes
 1. Run the browser tests against your working copy: `BASE_URL='http://localhost:8000/?demo' npm run test:e2e`. It starts the server itself, on the port in `BASE_URL`, and fails if something is already using that port. Pick another port if so, e.g. `http://localhost:8001/?demo`. The demo has no sign-in or sync, so tests that need them are skipped. CI also runs this against `?demo` in Chromium and WebKit (the `demo-tests` check). To add WebKit locally, run `npx playwright install --with-deps webkit` once, then set `WEBKIT=1`.
-2. GitHub Actions runs the whole suite against the pull request's preview (the `browser-tests` check), and again on `main` before anything goes live. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
+2. For a change that touches sign-in, sync or photos, also run `npm run test:e2e:emulator`. It tests the real app code and rules without touching the real backend. GitHub Actions runs the whole suite against the emulators (the `emulator-tests` check), the `@smoke` tests against the pull request's preview (the `browser-tests` check), and the whole suite again against `main`'s preview before anything goes live. Tag a test `@smoke` only if it checks something the emulators can't, such as the real hosts, Hosting or the service worker on the real site. To run it yourself, use `BASE_URL=<preview address> npm run test:e2e`, or leave `BASE_URL` out for the live site.
 3. The suite doesn't check how things look. Serve the app, open `?demo` at a 390×844 viewport, and look at the screens you changed in light and dark mode. Check there are no console errors.
 
 Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once, or while GitHub Actions is running them. Start every description a test creates with `uniqueDescription()`, and date every payment `PAYMENT_DATE` (`settleUp()` does), because clean-up only deletes those.
 
 ## Working in parallel
-Agents working at the same time each use their own git worktree (`git worktree add ../halves-<branch> -b <branch> main`), and run `npm ci` in it. Each also uses its own port. Test locally only against `?demo`, and leave the real backend to GitHub Actions: its runs queue for the one test Tab, but local runs don't, so they break each other.
+Agents working at the same time each use their own git worktree (`git worktree add ../halves-<branch> -b <branch> main`), and run `npm ci` in it. Each also uses its own port. Test locally against `?demo` or the emulators, and leave the real backend to GitHub Actions: its runs queue for the one test Tab, but local runs don't, so they break each other. The emulators use fixed ports (9099, 8180, 9199), so only one worktree at a time can run `npm run test:e2e:emulator`.
 
 ## Agent skills
 

@@ -18,7 +18,7 @@ test('add a 50/50 expense, see the balance change, then delete it', async ({ pag
   if (tab) await expect.poll(tab.descriptions).toEqual([]);
 });
 
-test('an expense appears for the other person without a refresh', async ({ page, browser, demo }) => {
+test('an expense appears for the other person without a refresh', { tag: '@smoke' }, async ({ page, browser, demo }) => {
   test.skip(demo, 'the demo has only one person');
   const description = uniqueDescription('cinema');
   const otherContext = await browser.newContext({ storageState: authFile('TEST_USER_B') });

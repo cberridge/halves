@@ -5,19 +5,30 @@ import { authFile } from './test-tab.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
-// Locally the test users' credentials come from .env.test (see `npm run seed:test`).
-// Variables that are already set win, which is how GitHub Actions passes its secrets.
-if (existsSync(`${root}.env.test`)) process.loadEnvFile(`${root}.env.test`);
-
-// BASE_URL can be a preview address or http://localhost:8000/?demo.
+// BASE_URL can be a preview address, http://localhost:8000/?demo, or …/?emulator (see below).
 const baseURL = process.env.BASE_URL || 'https://halves-27d51.web.app/';
-const { hostname, port } = new URL(baseURL);
+const { hostname, port, searchParams } = new URL(baseURL);
 const local = ['localhost', '127.0.0.1'].includes(hostname);
 // The demo has no sign-in, so it needs no saved sessions.
-const demo = new URL(baseURL).searchParams.has('demo');
+const demo = searchParams.has('demo');
+// ?emulator runs everything against the Firebase emulators (`npm run test:e2e:emulator`), with
+// throwaway test users that emulator-setup.js creates.
+const emulator = searchParams.has('emulator');
+
+if (emulator) {
+  for (const key of ['TEST_USER_A', 'TEST_USER_B']) {
+    process.env[`${key}_EMAIL`] = `${key.toLowerCase()}@example.com`;
+    process.env[`${key}_PASSWORD`] = 'emulator-only-password';
+  }
+} else if (existsSync(`${root}.env.test`)) {
+  // Otherwise the test users' credentials come from .env.test (see `npm run seed:test`).
+  // Variables that are already set win, which is how GitHub Actions passes its secrets.
+  process.loadEnvFile(`${root}.env.test`);
+}
 
 export default defineConfig({
   testDir: '.',
+  globalSetup: emulator ? './emulator-setup.js' : undefined,
   outputDir: `${root}test-results`,
   // Every test shares one test Tab, so they can't run at the same time.
   workers: 1,

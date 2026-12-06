@@ -18,7 +18,7 @@ test('the offline banner shows only while there is no connection', async ({ page
   await expect(banner(page)).toBeHidden();
 });
 
-test('the offline banner shows when the app is opened offline', async ({ page, context, demo }) => {
+test('the offline banner shows when the app is opened offline', { tag: '@smoke' }, async ({ page, context, demo }) => {
   test.skip(demo, 'the demo has no service worker, so it can’t open offline');
   await page.goto('');
   await page.evaluate(() => navigator.serviceWorker.ready);
