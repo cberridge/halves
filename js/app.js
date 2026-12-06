@@ -457,11 +457,35 @@ function openMenu() {
       ${photoSetting()}
       <button class="btn secondary wide" data-action="export-csv">Export as CSV</button>
       ${installSetting()}
+      ${liveEntries().length ? '<button class="btn danger wide" data-action="clear-entries">Delete all entries</button>' : ''}
       <button class="btn danger wide" data-action="sign-out">Sign out</button>
       ${DEMO ? '<p class="muted small">Demo mode — nothing is saved.</p>' : ''}
     </div>`;
   $('#menu-sheet').showModal();
 }
+
+// Entries that are still there, leaving out deletes that haven't synced yet.
+const liveEntries = () => state.entries.filter((e) => !e.deleted);
+
+// ---------- Delete all entries ----------
+const clearSheet = $('#clear-sheet');
+
+function openClear() {
+  const entries = liveEntries();
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const expenses = entries.filter((e) => e.kind !== 'settlement').length;
+  const payments = entries.length - expenses;
+  const partner = partnerOf(state.household, state.user.uid);
+  const what = [expenses && count(expenses, 'expense'), payments && count(payments, 'payment')].filter(Boolean).join(' and ');
+  $('#clear-detail').innerHTML = `This deletes ${what} for both of you${partner ? `, so ${esc(nameOf(partner))} loses them too` : ''}. You can’t undo it.`;
+  $('#menu-sheet').close();
+  clearSheet.showModal();
+}
+
+$('#confirm-clear').addEventListener('click', () => {
+  write(backend.deleteEntries(state.household.id, liveEntries()), 'All entries deleted');
+  clearSheet.close();
+});
 
 function photoSetting() {
   if (!state.household.headerPhoto) return '<button class="btn secondary wide" data-action="choose-photo">Add header photo</button>';
@@ -604,6 +628,7 @@ document.addEventListener('click', async (ev) => {
     case 'install': return install();
     case 'choose-photo': return needsConnection() || $('#photo-input').click();
     case 'remove-photo': return removePhoto();
+    case 'clear-entries': return openClear();
   }
 });
 
