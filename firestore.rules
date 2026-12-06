@@ -11,8 +11,10 @@ service cloud.firestore {
     function isMember(hid) { return signedIn() && request.auth.uid in household(hid).members; }
 
     match /households/{hid} {
-      // get by ID = following an invite; list = finding your own household.
-      allow get: if signedIn();
+      // get by ID = following an invite, so anyone signed in can read a Tab that's waiting for its
+      // second person. Once it has two, only they can. list = finding your own household.
+      allow get: if signedIn()
+        && (request.auth.uid in resource.data.members || resource.data.members.size() < 2);
       allow list: if signedIn() && request.auth.uid in resource.data.members;
 
       allow create: if signedIn()
@@ -44,7 +46,14 @@ service cloud.firestore {
 
       match /entries/{eid} {
         allow read, delete: if isMember(hid);
-        allow create, update: if isMember(hid) && validEntry(household(hid).members, request.resource.data);
+        // Who added an entry, and when (the server's time), are set once and never change.
+        allow create: if isMember(hid) && validEntry(household(hid).members, request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if isMember(hid) && validEntry(household(hid).members, request.resource.data)
+          && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
+          && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+          && request.resource.data.updatedAt == request.time;
       }
     }
 
