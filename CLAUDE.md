@@ -11,7 +11,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 ## Rules of the codebase
 - **Money is always integer pence.** Parse user input with `parsePence`, display with `formatPence`, and never do float arithmetic on pounds. All split and balance maths lives in `js/money.js` as pure functions with tests. Add a test for every behaviour change there.
 - **Shares must add up to the amount exactly.** `firestore.rules` enforces this server-side, so any new entry shape has to be reflected in `validEntry()` in the rules.
-- **The backend interface is shared.** `firebase-backend.js` and `demo-backend.js` export the same functions. If you add one to one file, add it to the other. Entries from `watchEntries` carry `unsynced`, and `deleted` for a delete that hasn't synced yet, so skip `deleted` ones unless you're showing history. In the demo, going offline in dev tools creates unsynced entries.
+- **The backend interface is shared.** `firebase-backend.js` and `demo-backend.js` export the same functions. If you add one to one file, add it to the other (`tests/backends.test.js` checks). Entries from `watchEntries` carry `unsynced`, and `deleted` for a delete that hasn't synced yet, so skip `deleted` ones unless you're showing history. In the demo, going offline in dev tools creates unsynced entries.
 - **Relative paths only** (`./sw.js`, `icons/…`), so the app works unchanged on the live site, on preview channels and on localhost.
 - **Writes are fire-and-forget.** Firestore resolves writes only when the server acks them (never while offline). Don't `await` `saveEntry` or `deleteEntry` before closing a sheet. Use the `write()` helper in app.js.
 - **Escape user text** with `esc()` whenever it's interpolated into HTML.
