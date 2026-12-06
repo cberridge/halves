@@ -15,6 +15,8 @@ const SHELL = [
   './js/app.js',
   './js/money.js',
   './js/entries.js',
+  './js/expense-form.js',
+  './js/csv.js',
   './js/tab.js',
   './js/config.js',
   './js/firebase-backend.js',

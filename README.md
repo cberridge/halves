@@ -180,7 +180,9 @@ index.html               App shell plus the sheets for adding expenses and settl
 css/styles.css           All styles (light and dark)
 js/app.js                UI: rendering, forms, events
 js/money.js              Pure money logic in integer pence (unit tested)
-js/entries.js            The order entries are listed in (unit tested)
+js/entries.js            The order entries are listed in, and what each means for you (unit tested)
+js/expense-form.js       Turns the expense sheet's values into an entry (unit tested)
+js/csv.js                Export as CSV (unit tested)
 js/firebase-backend.js   Auth and Firestore (SDK loaded from Google's CDN)
 js/demo-backend.js       In-memory fake backend, used with ?demo
 js/config.js             Your Firebase config
