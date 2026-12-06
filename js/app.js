@@ -1,4 +1,4 @@
-import { parsePence, formatPence, computeShares, computeBalances, summarise, settlementShares } from './money.js';
+import { parsePence, formatPence, amountProblem, computeShares, computeBalances, summarise, settlementShares } from './money.js';
 import { compareEntries } from './entries.js';
 import { fitWithin, tabTitle } from './tab.js';
 import { isConfigured } from './config.js';
@@ -337,7 +337,8 @@ function readExpenseForm() {
   const type = f.splitType.value;
 
   if (!description) return { error: 'Add a description.' };
-  if (!(amount > 0)) return { error: 'Enter an amount, e.g. 12.50' };
+  const problem = amountProblem(amount);
+  if (problem) return { error: problem };
   if (!f.date.value) return { error: 'Pick a date.' };
 
   let split = { type: 'equal' };
@@ -431,7 +432,8 @@ settleForm.addEventListener('submit', (ev) => {
   ev.preventDefault();
   const f = settleForm.elements;
   const amount = parsePence(f.amount.value);
-  if (!(amount > 0)) return ($('#settle-error').textContent = 'Enter an amount, e.g. 20.00');
+  const problem = amountProblem(amount, '20.00');
+  if (problem) return ($('#settle-error').textContent = problem);
   if (!f.date.value) return ($('#settle-error').textContent = 'Pick a date.');
   const from = f.from.value;
   const to = partnerOf(state.household, from);
