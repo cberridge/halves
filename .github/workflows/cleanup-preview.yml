@@ -20,6 +20,8 @@ jobs:
       contents: read
       id-token: write # sign in to Google Cloud without a key
     steps:
+      # The Firebase CLI needs firebase.json, even just to list channels.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
@@ -28,8 +30,10 @@ jobs:
       - name: Delete the pull request's channel
         env:
           CHANNEL: pr-${{ github.event.number }}
+        # Listing has to succeed: a failure mustn't read as "no channel".
         run: |
-          if $FIREBASE hosting:channel:list --json | grep -q "/channels/$CHANNEL\""; then
+          $FIREBASE hosting:channel:list --json > channels.json
+          if grep -q "/channels/$CHANNEL\"" channels.json; then
             $FIREBASE hosting:channel:delete "$CHANNEL" --force
           else
             echo "No channel called $CHANNEL."
