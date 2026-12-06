@@ -1,5 +1,7 @@
-import { parsePence, formatPence, amountProblem, computeShares, computeBalances, summarise, settlementShares } from './money.js';
-import { compareEntries } from './entries.js';
+import { parsePence, formatPence, amountProblem, computeBalances, summarise, settlementShares } from './money.js';
+import { compareEntries, lentOrBorrowed } from './entries.js';
+import { parseExpense, previewShares } from './expense-form.js';
+import { entriesCsv } from './csv.js';
 import { fitWithin, tabTitle } from './tab.js';
 import { isConfigured } from './config.js';
 
@@ -261,12 +263,10 @@ const unsyncedTag = (e) => (e.unsynced && state.showUnsynced ? '<span class="tag
 
 function expenseRow(e, me) {
   const iPaid = e.paidBy === me;
-  const partnerShare = Object.entries(e.shares).filter(([u]) => u !== me).reduce((s, [, v]) => s + v, 0);
-  const myShare = e.shares[me] || 0;
-  const net = iPaid ? partnerShare : myShare;
-  const right = net === 0
+  const { lent, pence } = lentOrBorrowed(e, me);
+  const right = pence === 0
     ? `<span class="muted small">no balance</span>`
-    : `<span class="small ${iPaid ? 'owed' : 'owe'}">${iPaid ? 'you lent' : 'you borrowed'}</span><strong class="${iPaid ? 'owed' : 'owe'}">${formatPence(net)}</strong>`;
+    : `<span class="small ${lent ? 'owed' : 'owe'}">${lent ? 'you lent' : 'you borrowed'}</span><strong class="${lent ? 'owed' : 'owe'}">${formatPence(pence)}</strong>`;
   return `
     <li><button class="entry" ${rowAttrs(e)}>
       <span class="date">${dayFmt.format(parseDate(e.date)).replace(' ', '<br>')}</span>
@@ -327,40 +327,16 @@ function openExpense(entry) {
   if (!entry) setTimeout(() => f.description.focus(), 50);
 }
 
-/** Read the form and compute the entry. Returns { entry } or { error }. */
-function readExpenseForm() {
+/** What's typed in the expense sheet, as parseExpense takes it. */
+function expenseValues() {
   const f = entryForm.elements;
-  const me = state.user.uid;
-  const members = state.household.members;
-  const description = f.description.value.trim();
-  const amount = parsePence(f.amount.value);
-  const type = f.splitType.value;
-
-  if (!description) return { error: 'Add a description.' };
-  const problem = amountProblem(amount);
-  if (problem) return { error: problem };
-  if (!f.date.value) return { error: 'Pick a date.' };
-
-  let split = { type: 'equal' };
-  if (type === 'percent') {
-    const pct = Number(f.splitValue.value);
-    if (f.splitValue.value === '' || !(pct >= 0 && pct <= 100)) return { error: 'Enter your share as a % between 0 and 100.' };
-    split = { type: 'percent', percent: pct, uid: me };
-  } else if (type === 'exact') {
-    const pence = parsePence(f.splitValue.value);
-    if (!(pence >= 0) || pence > amount) return { error: `Your share must be between £0 and ${formatPence(amount)}.` };
-    split = { type: 'exact', pence, uid: me };
-  }
-
-  try {
-    const shares = computeShares(amount, f.paidBy.value, members, split);
-    // Don't store the redundant pence on exact splits; shares already hold it.
-    if (split.type === 'exact') delete split.pence;
-    return { entry: { kind: 'expense', description, amount, paidBy: f.paidBy.value, shares, split, date: f.date.value } };
-  } catch (err) {
-    return { error: err.message };
-  }
+  return {
+    description: f.description.value, amount: f.amount.value, date: f.date.value,
+    paidBy: f.paidBy.value, splitType: f.splitType.value, splitValue: f.splitValue.value,
+  };
 }
+
+const expenseTab = () => ({ me: state.user.uid, members: state.household.members });
 
 function updateSplitUi() {
   const f = entryForm.elements;
@@ -372,29 +348,15 @@ function updateSplitUi() {
 
   const me = state.user.uid;
   const partner = partnerOf(state.household, me);
-  const amount = parsePence(f.amount.value);
-  const { entry } = amount > 0 ? readExpenseFormQuiet() : {};
-  $('#split-preview').textContent = entry
-    ? `You ${formatPence(entry.shares[me])} · ${nameOf(partner)} ${formatPence(entry.shares[partner])}`
-    : '';
-}
-
-function readExpenseFormQuiet() {
-  const f = entryForm.elements;
-  // Use placeholders for fields that don't affect the split, so the preview works while typing.
-  const saved = [f.description.value, f.date.value];
-  if (!f.description.value.trim()) f.description.value = '-';
-  if (!f.date.value) f.date.value = todayISO();
-  const result = readExpenseForm();
-  [f.description.value, f.date.value] = saved;
-  return result;
+  const shares = previewShares(expenseValues(), expenseTab());
+  $('#split-preview').textContent = shares ? `You ${formatPence(shares[me])} · ${nameOf(partner)} ${formatPence(shares[partner])}` : '';
 }
 
 entryForm.addEventListener('input', updateSplitUi);
 entryForm.addEventListener('change', updateSplitUi);
 entryForm.addEventListener('submit', (ev) => {
   ev.preventDefault();
-  const { entry, error } = readExpenseForm();
+  const { entry, error } = parseExpense(expenseValues(), expenseTab());
   if (error) return ($('#entry-error').textContent = error);
   write(backend.saveEntry(state.household.id, { ...entry, ...(editingId && { id: editingId }) }, state.user), editingId ? 'Expense updated' : 'Expense added');
   entrySheet.close();
@@ -503,13 +465,8 @@ function photoSetting() {
 function exportCsv() {
   const me = state.user.uid;
   const partner = partnerOf(state.household, me);
-  const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const rows = [['Date', 'Type', 'Description', 'Amount', 'Paid by', `${nameOf(me)} share`, `${nameOf(partner)} share`]];
-  for (const e of state.entries.filter((e) => !e.deleted).sort(compareEntries)) {
-    rows.push([e.date, e.kind, e.description, (e.amount / 100).toFixed(2), state.household.names[e.paidBy] || '',
-      ((e.shares[me] || 0) / 100).toFixed(2), ((e.shares[partner] || 0) / 100).toFixed(2)]);
-  }
-  const blob = new Blob([rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv' });
+  const csv = entriesCsv(state.entries, { me, partner, names: state.household.names, myLabel: nameOf(me), partnerLabel: nameOf(partner) });
+  const blob = new Blob([csv], { type: 'text/csv' });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `halves-${todayISO()}.csv` });
   a.click();
   URL.revokeObjectURL(a.href);
