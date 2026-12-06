@@ -1,0 +1,40 @@
+name: Human approval
+
+# Agents merge their own pull requests once browser-tests passes, because that
+# check is what stands between a change and the live site. Some changes go
+# around it: the security rules and Terraform apply as soon as they merge, and
+# a workflow change can alter what deploys to live. Those need a person to look
+# first, and to say so with the human-approved label. GitHub doesn't let you
+# approve your own pull request, so a label stands in for a review.
+#
+# No path filter, so it can be a required check: it passes straight away when
+# none of those files change.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  human-approval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check who needs to look
+        env:
+          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'human-approved') }}
+        run: |
+          # GitHub checks out the merge commit, so its first parent is the base branch.
+          risky=$(git diff --name-only HEAD^1 HEAD | grep -E '^(firestore\.rules|storage\.rules|terraform/|\.github/)' || true)
+          if [ -z "$risky" ]; then
+            echo "Nothing here goes around the browser tests."
+          elif [ "$APPROVED" = true ]; then
+            echo "These go around the browser tests, and a person has approved them:"
+            echo "$risky"
+          else
+            echo "::error::These files go live without the browser tests, so a person needs to review this pull request and add the human-approved label:%0A${risky//$'\n'/%0A}"
+            exit 1
+          fi
