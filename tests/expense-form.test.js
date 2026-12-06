@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseExpense, previewShares } from '../js/expense-form.js';
+import { parseExpense, previewShares } from '../public/js/expense-form.js';
 
 const tab = { me: 'me', members: ['me', 'them'] };
 const typed = (overrides = {}) => ({

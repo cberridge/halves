@@ -1,7 +1,7 @@
 // Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePence, formatPence, amountProblem, MAX_PENCE, computeShares, computeBalances, summarise, settlementShares } from '../js/money.js';
+import { parsePence, formatPence, amountProblem, MAX_PENCE, computeShares, computeBalances, summarise, settlementShares } from '../public/js/money.js';
 
 const A = 'alice';
 const B = 'bob';

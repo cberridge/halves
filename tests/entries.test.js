@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareEntries, lentOrBorrowed } from '../js/entries.js';
+import { compareEntries, lentOrBorrowed } from '../public/js/entries.js';
 
 const at = (seconds, nanoseconds = 0) => ({ seconds, nanoseconds });
 const sorted = (entries) => [...entries].sort(compareEntries).map((e) => e.id);

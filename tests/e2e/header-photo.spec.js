@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { authFile, expect, openApp, test } from './fixtures.js';
 
 // Any image will do: the app shrinks and converts it to JPEG before uploading.
-const PHOTO = fileURLToPath(new URL('../../icons/icon-192.png', import.meta.url));
+const PHOTO = fileURLToPath(new URL('../../public/icons/icon-192.png', import.meta.url));
 
 const hero = (page) => page.locator('header.hero');
 const photo = (page) => hero(page).locator('img.hero-photo');
