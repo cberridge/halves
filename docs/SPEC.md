@@ -17,7 +17,7 @@ Two people in a relationship share costs: shopping, bills, meals out, trips. Hal
 | PWA | Installable, offline app shell. Firestore's offline cache means expenses can be added offline and sync later. Light and dark mode. |
 
 ## v2
-v1 was never used for real, so there are no users to migrate. Work in this order, since each step depends on the one before.
+v1 was never used for real, so there are no users to migrate. Work through items 1 to 3 in order, since each depends on the one before.
 
 1. **All infrastructure is code, and hosting moves to Firebase.** See [ADR 0001](adr/0001-terraform-owns-all-infrastructure.md).
    - **Terraform owns everything except the site files**, imported from the existing `halves-27d51` project:
@@ -54,6 +54,12 @@ v1 was never used for real, so there are no users to migrate. Work in this order
    - **"Not synced" tag:** any history row whose write hasn't reached the server shows the tag. This includes edits and deletes made offline.
    - **Toast wording:** when a save hasn't synced, the toast says "Saved on this phone. Will sync when you're back online" instead of "Expense added".
    - **Balance:** the balance card includes unsynced entries, with a note such as "includes 2 not yet synced".
+4. **Several agents can work on the code at once.** This doesn't depend on item 3. Each agent has its own git worktree, branch and pull request, and works on one issue.
+   - **Local servers don't clash.** Each worktree can serve the app on its own port, and the browser tests only ever test the worktree they're run from.
+   - **Each release gets its own service worker version.** The deploy sets it from the commit, so nobody bumps it by hand and two pull requests can't choose the same one.
+   - **Only CI tests against the real backend while agents work in parallel.** There's one test Tab and CI queues for it, so agents test against `?demo` locally.
+   - **`main` only accepts tested pull requests.** The `browser-tests` check must pass before a pull request merges. This is a GitHub setting, not code. Branches don't have to be up to date with `main` first: with only a few pull requests at a time, testing again after every merge would cost more than it catches.
+   - **Agents merge their own pull requests once `browser-tests` passes.** Merging deploys to live, so the check is what protects it. A pull request that the ticket says a person must approve, such as one that can't be undone, waits for that approval.
 
 ## Roadmap: suggested Claude Code prompts
 Work through these one at a time in Claude Code from the repo root. Each one is a self-contained change.
