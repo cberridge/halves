@@ -33,6 +33,13 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['names'])
         && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
 
+      // Members may set or clear the Tab's header photo, the path of a file in Storage (see storage.rules).
+      allow update: if isMember(hid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['headerPhoto'])
+        && (!('headerPhoto' in request.resource.data)
+          || (request.resource.data.headerPhoto is string
+            && request.resource.data.headerPhoto.matches('tabs/' + hid + '/header-[0-9]+[.]jpg')));
+
       allow delete: if false;
 
       match /entries/{eid} {
