@@ -18,6 +18,7 @@ const SHELL = [
   './js/expense-form.js',
   './js/csv.js',
   './js/tab.js',
+  './js/push.js',
   './js/config.js',
   './js/firebase-backend.js',
   './manifest.webmanifest',
@@ -99,4 +100,28 @@ self.addEventListener('fetch', (event) => {
     );
   }
   // Everything else (Firestore, Auth, uploads) goes straight to the network.
+});
+
+// ---------- Notifications ----------
+// The notify-partner Cloud Function (functions/) sends these through FCM as data only, and FCM wraps them
+// as { data: { title, body, tag }, … }. Every push must show a notification: Safari stops sending them otherwise.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json()?.data ?? {}; } catch { /* not JSON: show the default */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'Halves', {
+    body: data.body || 'Your partner added an expense',
+    tag: data.tag,
+    icon: './icons/icon-192.png',
+  }));
+});
+
+// Tapping one opens the app, or brings it forward if it's already open.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = open.find((c) => new URL(c.url).origin === self.location.origin);
+    if (app) return app.focus();
+    return self.clients.openWindow(self.registration.scope);
+  })());
 });

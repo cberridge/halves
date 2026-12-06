@@ -44,7 +44,12 @@ export async function signIn(email, password) {
   return toUser(cred.user);
 }
 
-export const signOut = () => fbSignOut(auth);
+export async function signOut() {
+  // This browser shouldn't be notified for someone who's signed out. Don't hold sign-out up for long, though:
+  // if the token outlives it, FCM reports it gone once the subscription is, and the function forgets it.
+  await Promise.race([forgetPushTokens(), new Promise((done) => setTimeout(done, 2000))]).catch(() => {});
+  return fbSignOut(auth);
+}
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
 /**
@@ -241,4 +246,67 @@ export async function headerPhotoUrl(path) {
   Object.keys(localStorage).filter((k) => k.startsWith(photoUrlPrefix)).forEach((k) => localStorage.removeItem(k));
   localStorage.setItem(photoUrlPrefix + path, url);
   return url;
+}
+
+// ---------- Notifications ----------
+// A browser that wants notifications saves its FCM token under households/{id}/pushTokens. The notify-partner
+// Cloud Function (functions/) sends to the other person's tokens, and sw.js shows what arrives.
+// Which token this browser saved, per person and Tab, is kept here, so Settings knows the switch is on.
+let messagingSdk;
+const loadMessaging = () => (messagingSdk ??= import(`${CDN}/firebase-messaging.js`).then((m) => ({ ...m, messaging: m.getMessaging(app) })));
+const pushPrefix = () => `pushToken:${auth.currentUser.uid}:`;
+const tokenRef = (householdId, token) => doc(db, 'households', householdId, 'pushTokens', token);
+
+/** Whether this browser is set to be notified, for the signed-in person in this Tab. */
+export const pushEnabled = (household) => Boolean(localStorage.getItem(pushPrefix() + household.id))
+  && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+
+async function currentToken() {
+  const { getToken, isSupported, messaging } = await loadMessaging();
+  if (!(await isSupported())) throw new Error('This browser can’t show notifications.');
+  // The app's own service worker receives the pushes. Without a vapidKey, the SDK uses Firebase's own.
+  return getToken(messaging, { serviceWorkerRegistration: await navigator.serviceWorker.ready });
+}
+
+async function saveToken(householdId, token) {
+  const key = pushPrefix() + householdId;
+  const old = localStorage.getItem(key);
+  await setDoc(tokenRef(householdId, token), { uid: auth.currentUser.uid, token, updatedAt: serverTimestamp() });
+  localStorage.setItem(key, token);
+  if (old && old !== token) deleteDoc(tokenRef(householdId, old)).catch(() => {});
+}
+
+/** Turns notifications on, once the person has granted permission. Needs a connection. */
+export async function enablePush(household) {
+  await saveToken(household.id, await currentToken());
+}
+
+/** Turns them off. Returns straight away: offline, the token is deleted once back online. */
+export async function disablePush(household) {
+  const key = pushPrefix() + household.id;
+  const token = localStorage.getItem(key);
+  localStorage.removeItem(key);
+  if (!token) return;
+  deleteDoc(tokenRef(household.id, token)).catch(() => {});
+  const { deleteToken, messaging } = await loadMessaging();
+  await deleteToken(messaging).catch(() => {});
+}
+
+/** FCM can change a browser's token now and then. Call when the app opens, so the saved one stays current. */
+export async function refreshPush(household) {
+  if (!pushEnabled(household) || !navigator.onLine) return;
+  const token = await currentToken();
+  if (token !== localStorage.getItem(pushPrefix() + household.id)) await saveToken(household.id, token);
+}
+
+async function forgetPushTokens() {
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith(pushPrefix()));
+  if (!keys.length) return;
+  await Promise.all(keys.map((k) => {
+    const [householdId, token] = [k.slice(pushPrefix().length), localStorage.getItem(k)];
+    localStorage.removeItem(k);
+    return deleteDoc(tokenRef(householdId, token)).catch(() => {});
+  }));
+  const { deleteToken, messaging } = await loadMessaging();
+  await deleteToken(messaging).catch(() => {});
 }
