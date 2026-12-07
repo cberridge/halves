@@ -663,7 +663,13 @@ document.addEventListener('click', async (ev) => {
     }
     // Fire-and-forget: the household snapshot switches to the main view from the local cache.
     case 'create-household': return write(backend.createHousehold(state.user));
-    case 'sign-out': $('#menu-sheet').close(); return backend.signOut();
+    case 'sign-out': {
+      // Signing out clears this phone's copy of the Tab, which is where unsynced changes wait.
+      const waiting = state.entries.filter((e) => e.unsynced).length;
+      if (waiting && !confirm(unsyncedSignOutWarning(waiting))) return;
+      $('#menu-sheet').close();
+      return backend.signOut();
+    }
     case 'open-menu': return openMenu();
     case 'share-invite': return shareInvite();
     case 'export-csv': return exportCsv();
@@ -771,6 +777,9 @@ if ('serviceWorker' in navigator && !DEMO) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) $('#update-banner').hidden = false; });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
+const unsyncedSignOutWarning = (n) =>
+  `${n === 1 ? '1 change hasn’t' : `${n} changes haven’t`} synced yet. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost. Sign out anyway?`;
 
 // ---------- Boot ----------
 async function boot() {
