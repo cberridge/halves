@@ -13,7 +13,7 @@ const {
 const {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
-  serverTimestamp, arrayUnion, deleteField, waitForPendingWrites, writeBatch,
+  serverTimestamp, arrayUnion, deleteField, waitForPendingWrites, writeBatch, terminate, clearIndexedDbPersistence,
 } = await import(`${CDN}/firebase-firestore.js`);
 
 const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: emulators.projectId } : firebaseConfig);
@@ -44,11 +44,32 @@ export async function signIn(email, password) {
   return toUser(cred.user);
 }
 
+/**
+ * Signs out and clears what this phone keeps of the Tab, then reloads the page. Changes that haven't
+ * synced are thrown away, so ask first (app.js does).
+ */
 export async function signOut() {
   // This browser shouldn't be notified for someone who's signed out. Don't hold sign-out up for long, though:
   // if the token outlives it, FCM reports it gone once the subscription is, and the function forgets it.
   await Promise.race([forgetPushTokens(), new Promise((done) => setTimeout(done, 2000))]).catch(() => {});
-  return fbSignOut(auth);
+  await fbSignOut(auth);
+  await forgetThisPhone();
+  // Firestore can't be used again once it's terminated, so start afresh.
+  location.reload();
+}
+
+// What Halves itself keeps in localStorage about a Tab. Settings that aren't about anyone (hideInstallHint) stay.
+const PERSONAL_KEYS = ['unsyncedDelete:', 'headerPhotoUrl:', 'pushToken:'];
+
+/** Deletes this phone's copy of the Tab, so whoever uses the phone next can't see it. */
+async function forgetThisPhone() {
+  Object.keys(localStorage).filter((k) => PERSONAL_KEYS.some((p) => k.startsWith(p))).forEach((k) => localStorage.removeItem(k));
+  // The header photo the service worker keeps (PHOTO_CACHE in sw.js).
+  await globalThis.caches?.delete('header-photo').catch(() => {});
+  await terminate(db);
+  // Fails if the app is open in another tab, which still holds the cache open. That tab has signed out
+  // too, and the cache is cleared the next time someone signs out with only one tab open.
+  await clearIndexedDbPersistence(db).catch(() => {});
 }
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
