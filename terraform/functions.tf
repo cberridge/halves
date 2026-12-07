@@ -1,5 +1,5 @@
 # The Cloud Function that sends a push notification to a partner when someone
-# adds an expense over £20 (#88). Its code is in functions/.
+# adds an expense or a payment (#88, #123). Its code is in functions/
 #
 # Terraform zips functions/, uploads it under a name made from its contents,
 # and points the function at it, so a code change rebuilds the function.
