@@ -52,6 +52,13 @@ This includes the security rules: merging a change to `firestore.rules` or `stor
 
 Grants on the billing account are the exception. CI can read them but not change them, so apply those locally.
 
+### Monitoring
+[`terraform/monitoring.tf`](terraform/monitoring.tf) emails you if the live site stops answering, if the notify-partner function logs an error, or if Firestore is far busier than usual (reads, writes or requests the rules refuse). The address comes from the `ALERT_EMAIL` secret, since this repo is public:
+```bash
+gh secret set ALERT_EMAIL --body "you@example.com"
+```
+Running Terraform locally needs it too: `export TF_VAR_alert_email=you@example.com`.
+
 ### One-time bootstrap
 CI can't sign in until Terraform has created its identity, so the first apply runs on your machine. Do this **before** merging `terraform/` to `main`. You need to be an owner of the project and an admin of the billing account.
 
@@ -77,6 +84,7 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
    ```bash
    cd terraform
    export TF_VAR_billing_account="$(gcloud billing projects describe halves-27d51 --format='value(billingAccountName)' | cut -d/ -f2)"
+   export TF_VAR_alert_email=you@example.com  # where monitoring alerts go
    printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
    terraform init
    terraform plan -out=bootstrap.tfplan
