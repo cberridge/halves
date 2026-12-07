@@ -1,5 +1,5 @@
 // Run with: node --test tests/
-// The Cloud Function that notifies a partner of a new expense (functions/notify.js), with Firestore and FCM faked.
+// The Cloud Function that notifies a partner of a new entry (functions/notify.js), with Firestore and FCM faked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { documentPath, fromFields, notifyPartner, pushFor } from '../functions/notify.js';
@@ -7,19 +7,25 @@ import { documentPath, fromFields, notifyPartner, pushFor } from '../functions/n
 const household = { members: ['alex', 'sam'], names: { alex: 'Alex', sam: 'Sam' } };
 const expense = (over = {}) => ({ kind: 'expense', description: 'Weekly shop', amount: 8640, createdBy: 'alex', ...over });
 
-test('an expense over £20 notifies the other person, saying who added what', () => {
+test('an expense notifies the other person, saying who added what', () => {
   assert.deepEqual(pushFor(expense(), household), { uid: 'sam', title: 'Halves', body: 'Alex added Weekly shop: £86.40' });
   assert.equal(pushFor(expense({ createdBy: 'sam' }), household).uid, 'alex');
 });
 
-test('£20 exactly, or less, notifies nobody', () => {
-  assert.equal(pushFor(expense({ amount: 2000 }), household), null);
-  assert.equal(pushFor(expense({ amount: 1 }), household), null);
-  assert.ok(pushFor(expense({ amount: 2001 }), household));
+test('an expense of any amount notifies', () => {
+  assert.equal(pushFor(expense({ amount: 1 }), household).body, 'Alex added Weekly shop: £0.01');
+  assert.ok(pushFor(expense({ amount: 2000 }), household));
 });
 
-test('payments notify nobody', () => {
-  assert.equal(pushFor(expense({ kind: 'settlement' }), household), null);
+const payment = (over = {}) => ({ kind: 'settlement', description: 'Payment', amount: 4000, paidBy: 'alex', shares: { sam: 4000 }, createdBy: 'alex', ...over });
+
+test('a payment notifies the other person', () => {
+  assert.deepEqual(pushFor(payment(), household), { uid: 'sam', title: 'Halves', body: 'Alex paid you £40.00' });
+});
+
+test('a payment recorded by the person paid says so', () => {
+  assert.deepEqual(pushFor(payment({ paidBy: 'sam', shares: { alex: 4000 } }), household),
+    { uid: 'sam', title: 'Halves', body: 'Alex recorded that you paid them £40.00' });
 });
 
 test('nobody to notify in a Tab of one', () => {
@@ -94,10 +100,8 @@ test('forgets a device FCM no longer knows', async () => {
   assert.deepEqual(deleted, ['https://firestore.googleapis.com/v1/projects/p/databases/(default)/documents/households/h1/pushTokens/gone']);
 });
 
-test('does nothing for a small expense, or one already deleted', async () => {
-  for (const entry of [expense({ amount: 500 }), null]) {
-    const { calls, deps } = fakeGoogle({ entry, tokens: [{ uid: 'sam', token: 's1' }] });
-    assert.equal(await notifyPartner(event, deps), null);
-    assert.ok(!calls.some((c) => c.url.endsWith('/messages:send')));
-  }
+test('does nothing for an entry already deleted', async () => {
+  const { calls, deps } = fakeGoogle({ entry: null, tokens: [{ uid: 'sam', token: 's1' }] });
+  assert.equal(await notifyPartner(event, deps), null);
+  assert.ok(!calls.some((c) => c.url.endsWith('/messages:send')));
 });

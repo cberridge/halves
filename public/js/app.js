@@ -189,6 +189,7 @@ function mainView() {
     </section>
     ${ready ? '' : inviteCard()}
     ${installHint()}
+    ${notifyPrompt(partner)}
     <section class="history">${ready ? historyView() : ''}</section>
     ${ready ? `<button class="fab" data-action="add-expense" aria-label="Add expense"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span>Add expense</span></button>` : ''}
   `;
@@ -497,49 +498,79 @@ $('#confirm-clear').addEventListener('click', () => {
 });
 
 // ---------- Notifications ----------
-const NOTIFY_OVER = '£20'; // functions/notify.js has the threshold
+// Notifications are on by default, but a browser only shows them once the person allows it, from a tap. So the
+// Tab asks once (#123), and Settings has the switch.
+const HIDE_NOTIFY_PROMPT = 'hideNotifyPrompt';
 
 function notifySetting(partner) {
   if (!partner) return '';
   const them = esc(nameOf(partner));
   switch (DEMO ? 'available' : pushAvailability(browserEnv())) {
-    case 'available': return `<label class="toggle"><span>Notify me when ${them} adds an expense over ${NOTIFY_OVER}</span>
+    case 'available': return `<label class="toggle"><span>Notify me when ${them} adds something</span>
       <input type="checkbox" role="switch" data-action="toggle-push" ${backend.pushEnabled(state.household) ? 'checked' : ''}></label>`;
-    case 'install-first': return `<p class="hint">To be notified when ${them} adds an expense, add Halves to your Home Screen first.</p>`;
-    case 'blocked': return `<p class="hint">Notifications are blocked for Halves. To be told when ${them} adds an expense, allow them in your browser’s settings.</p>`;
+    case 'install-first': return `<p class="hint">To be notified when ${them} adds something, add Halves to your Home Screen first.</p>`;
+    case 'blocked': return `<p class="hint">Notifications are blocked for Halves. To be told when ${them} adds something, allow them in your browser’s settings.</p>`;
     default: return '';
   }
 }
 
-async function togglePush(input) {
+/** The Tab's one-off offer to turn notifications on. Not shown if they're on, turned off, or can't be. */
+function notifyPrompt(partner) {
+  if (!partner || localStorage.getItem(HIDE_NOTIFY_PROMPT) || backend.pushEnabled(state.household)) return '';
+  // Allowed already, but not on here: the person turned them off.
+  if (!DEMO && (pushAvailability(browserEnv()) !== 'available' || Notification.permission === 'granted')) return '';
+  return `
+    <section class="card stack notify-prompt">
+      <p>Get a notification when ${esc(nameOf(partner))} adds something?</p>
+      <div class="row-2">
+        <button class="btn secondary" data-action="hide-notify-prompt">Not now</button>
+        <button class="btn" data-action="notify-on">Turn on</button>
+      </div>
+    </section>`;
+}
+
+/** Asks for permission and turns notifications on. Call straight from a tap. Resolves whether they're on. */
+async function turnOnPush() {
   const household = state.household;
-  if (!input.checked) {
-    backend.disablePush(household).catch(() => {});
-    return toast('Notifications off');
-  }
   if (!navigator.onLine) {
-    input.checked = false;
-    return toast('Connect to the internet to turn on notifications');
+    toast('Connect to the internet to turn on notifications');
+    return false;
   }
-  input.disabled = true;
   try {
     if (!DEMO) {
       // Browsers only ask from a tap, so this must come before anything else is awaited.
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
-        input.checked = false;
         if (permission === 'denied' && $('#menu-sheet').open) openMenu();
-        return;
+        return false;
       }
     }
     await backend.enablePush(household);
-    toast(`You’ll be notified when ${nameOf(partnerOf(household, state.user.uid))} adds an expense over ${NOTIFY_OVER}`);
+    toast(`You’ll be notified when ${nameOf(partnerOf(household, state.user.uid))} adds something`);
+    return true;
   } catch (err) {
-    input.checked = false;
     toast(friendlyError(err));
-  } finally {
-    input.disabled = false;
+    return false;
   }
+}
+
+async function togglePush(input) {
+  if (!input.checked) {
+    localStorage.setItem(HIDE_NOTIFY_PROMPT, '1');
+    backend.disablePush(state.household).catch(() => {});
+    render();
+    return toast('Notifications off');
+  }
+  input.disabled = true;
+  input.checked = await turnOnPush();
+  input.disabled = false;
+  render();
+}
+
+async function notifyOn(button) {
+  button.disabled = true;
+  await turnOnPush();
+  render();
 }
 
 function photoSetting() {
@@ -688,6 +719,8 @@ document.addEventListener('click', async (ev) => {
     case 'clear-entries': return openClear();
     case 'change-name': return openChangeName();
     case 'toggle-push': return togglePush(el);
+    case 'notify-on': return notifyOn(el);
+    case 'hide-notify-prompt': localStorage.setItem(HIDE_NOTIFY_PROMPT, '1'); return render();
   }
 });
 

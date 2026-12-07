@@ -259,5 +259,5 @@ CLAUDE.md                Guidance for Claude Code when working on this repo
 - `households/{id}/entries/{id}` contains `{ kind: "expense" | "settlement", description, amount, paidBy, shares, split, date }`.
   - `amount` and `shares` are **integer pence**. `shares` says how much of the amount is each person's responsibility, and the shares always add up to `amount`.
   - A settlement where A pays B £20 is stored as `paidBy: A, shares: { B: 2000 }`.
-- `households/{id}/pushTokens/{token}` contains `{ uid, token, updatedAt }`: one per browser that has turned notifications on. When an expense over £20 is added, the `notify-partner` Cloud Function ([`functions/`](functions)) sends a web push through Firebase Cloud Messaging to the other person's browsers.
+- `households/{id}/pushTokens/{token}` contains `{ uid, token, updatedAt }`: one per browser that has turned notifications on. When an expense or payment is added, the `notify-partner` Cloud Function ([`functions/`](functions)) sends a web push through Firebase Cloud Messaging to the other person's browsers.
 - Balance per person = what they paid − their shares. A positive balance means they are owed money.
