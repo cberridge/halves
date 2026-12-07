@@ -227,9 +227,10 @@ public/                  The site: Hosting deploys this folder and nothing else
   js/entries.js          The order entries are listed in, and what each means for you (unit tested)
   js/expense-form.js     Turns the expense sheet's values into an entry (unit tested)
   js/csv.js              Export as CSV (unit tested)
-  js/firebase-backend.js Auth and Firestore (SDK loaded from Google's CDN)
+  js/firebase-backend.js Auth and Firestore
   js/demo-backend.js     In-memory fake backend, used with ?demo
   js/config.js           Your Firebase config
+  vendor/firebasejs/     The Firebase SDK, copied from Google's CDN by `npm run vendor:firebase` (only the version in FB_VERSION)
   sw.js                  Service worker (offline app shell)
   icons/, manifest.webmanifest
 firestore.rules          Security rules, published by Terraform on merge

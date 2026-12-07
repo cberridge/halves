@@ -2,9 +2,6 @@
 // Firestore handles data offline itself, so API traffic is never intercepted here.
 // Leave VERSION as it is: the deploy replaces it with the commit, so phones pick up every release.
 const VERSION = 'halves-dev';
-// Firebase's files have their version in the address, so they're kept from one release to the next.
-// Otherwise the app couldn't start offline straight after an update.
-const FIREBASE_CACHE = 'firebase-sdk';
 // The Tab's header photo, kept so it shows offline. Only the current one is kept.
 const PHOTO_CACHE = 'header-photo';
 // Add any new file the app needs to start.
@@ -21,6 +18,11 @@ const SHELL = [
   './js/push.js',
   './js/config.js',
   './js/firebase-backend.js',
+  // The Firebase SDK, which scripts/vendor-firebase.js copies in. Keep the version in step with FB_VERSION in
+  // firebase-backend.js (tests/sw.test.js checks). Storage and messaging load only when they're used.
+  './vendor/firebasejs/13.4.0/firebase-app.js',
+  './vendor/firebasejs/13.4.0/firebase-auth.js',
+  './vendor/firebasejs/13.4.0/firebase-firestore.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -34,39 +36,15 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => ![VERSION, FIREBASE_CACHE, PHOTO_CACHE].includes(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ![VERSION, PHOTO_CACHE].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
-
-// /firebasejs/<version>/<file>.js
-const sdkVersion = (url) => new URL(url).pathname.split('/')[2];
-
-/** Keeps an SDK file, and drops any from other versions: once the app asks for a new one, it no longer needs them. */
-async function keepSdkFile(request, res) {
-  const cache = await caches.open(FIREBASE_CACHE);
-  await cache.put(request, res);
-  const version = sdkVersion(request.url);
-  const old = (await cache.keys()).filter((r) => sdkVersion(r.url) !== version);
-  await Promise.all(old.map((r) => cache.delete(r)));
-}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-
-  // Firebase SDK files from the CDN are versioned and immutable: cache-first.
-  if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
-    event.respondWith(
-      caches.match(request).then((hit) => hit || fetch(request).then((res) => {
-        // Only keep files that arrived: an error kept here would be served for ever.
-        if (res.ok) event.waitUntil(keepSdkFile(request, res.clone()));
-        return res;
-      })),
-    );
-    return;
-  }
 
   // A header photo from Firebase Storage. Each photo has its own address, so one that's cached never changes.
   // Only the file itself (alt=media): Storage's other requests, like asking for that address, need the network.
