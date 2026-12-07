@@ -1,20 +1,21 @@
 // Firebase implementation of the backend interface (see demo-backend.js for the same API in memory).
-// Firebase is loaded from Google's CDN so there is no build step. Bump FB_VERSION to upgrade.
+// The Firebase SDK is served from public/vendor, copied there from Google's CDN by `npm run vendor:firebase`,
+// so no other site's scripts can run here. To upgrade, change FB_VERSION and run that.
 import { emulators, firebaseConfig, useEmulators } from './config.js';
 
 const FB_VERSION = '13.4.0';
-const CDN = `https://www.gstatic.com/firebasejs/${FB_VERSION}`;
+const SDK = `../vendor/firebasejs/${FB_VERSION}`;
 
-const { initializeApp } = await import(`${CDN}/firebase-app.js`);
+const { initializeApp } = await import(`${SDK}/firebase-app.js`);
 const {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   signOut: fbSignOut, updateProfile, sendPasswordResetEmail,
-} = await import(`${CDN}/firebase-auth.js`);
+} = await import(`${SDK}/firebase-auth.js`);
 const {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
   serverTimestamp, arrayUnion, deleteField, waitForPendingWrites, writeBatch,
-} = await import(`${CDN}/firebase-firestore.js`);
+} = await import(`${SDK}/firebase-firestore.js`);
 
 const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: emulators.projectId } : firebaseConfig);
 const auth = getAuth(app);
@@ -207,7 +208,7 @@ export function deleteEntries(householdId, entries) {
 // address changes too. The household's headerPhoto field holds the current file's path.
 // The Storage SDK is only loaded once it's needed, so starting the app doesn't wait for it.
 let storageSdk;
-const loadStorage = () => (storageSdk ??= import(`${CDN}/firebase-storage.js`).then((m) => {
+const loadStorage = () => (storageSdk ??= import(`${SDK}/firebase-storage.js`).then((m) => {
   const storage = m.getStorage(app);
   if (useEmulators) m.connectStorageEmulator(storage, emulators.host, emulators.ports.storage);
   return { ...m, storage };
@@ -253,7 +254,7 @@ export async function headerPhotoUrl(path) {
 // Cloud Function (functions/) sends to the other person's tokens, and sw.js shows what arrives.
 // Which token this browser saved, per person and Tab, is kept here, so Settings knows the switch is on.
 let messagingSdk;
-const loadMessaging = () => (messagingSdk ??= import(`${CDN}/firebase-messaging.js`).then((m) => ({ ...m, messaging: m.getMessaging(app) })));
+const loadMessaging = () => (messagingSdk ??= import(`${SDK}/firebase-messaging.js`).then((m) => ({ ...m, messaging: m.getMessaging(app) })));
 const pushPrefix = () => `pushToken:${auth.currentUser.uid}:`;
 const tokenRef = (householdId, token) => doc(db, 'households', householdId, 'pushTokens', token);
 
