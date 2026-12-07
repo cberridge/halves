@@ -88,14 +88,33 @@ export function watchHousehold(uid, cb, onError) {
     // Skip other metadata changes (e.g. going offline): a redraw would clear a half-typed invite code.
     if (lastPending === pending && !snap.docChanges().length) return;
     lastPending = pending;
+    if (d && !pending) recordTab(uid, d.id);
     cb(d ? { id: d.id, ...d.data(), pending } : null);
   }, onError);
 }
 
+// users/{uid} says which Tab each person is in (#97), written in the same batch as starting or joining one.
+// One day the rules will use it to refuse a second Tab.
+const userRef = (uid) => doc(db, 'users', uid);
+
 export async function createHousehold(user) {
   const ref = doc(collection(db, 'households'));
-  await setDoc(ref, { members: [user.uid], names: { [user.uid]: user.name }, createdAt: serverTimestamp() });
+  const batch = writeBatch(db);
+  batch.set(ref, { members: [user.uid], names: { [user.uid]: user.name }, createdAt: serverTimestamp() });
+  batch.set(userRef(user.uid), { household: ref.id });
+  await batch.commit();
   return ref.id;
+}
+
+/** For people who started or joined their Tab before users/{uid} existed: writes it once, if it's missing. */
+const recorded = new Set();
+function recordTab(uid, householdId) {
+  if (recorded.has(uid)) return;
+  recorded.add(uid);
+  getDoc(userRef(uid))
+    .then((snap) => snap.exists() || setDoc(userRef(uid), { household: householdId }))
+    // Offline, or refused: try again next time the app opens.
+    .catch(() => recorded.delete(uid));
 }
 
 /**
@@ -117,7 +136,10 @@ export async function joinHousehold(code, user) {
   const data = snap.data();
   if (data.members.includes(user.uid)) return ref.id;
   if (data.members.length >= 2) throw new Error('That shared tab already has two people.');
-  await updateDoc(ref, { members: arrayUnion(user.uid), [`names.${user.uid}`]: user.name });
+  const batch = writeBatch(db);
+  batch.update(ref, { members: arrayUnion(user.uid), [`names.${user.uid}`]: user.name });
+  batch.set(userRef(user.uid), { household: ref.id });
+  await batch.commit();
   return ref.id;
 }
 
