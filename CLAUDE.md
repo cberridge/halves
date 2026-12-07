@@ -50,14 +50,14 @@ Agents working at the same time each use their own git worktree (`git worktree a
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `cberridge/halves`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `cberridge/halves`, managed with the `gh` CLI. See `~/Code/home/docs/agents/issue-tracker.md`.
 
 Every change starts from an issue that describes it. Before writing code, find that issue, or create one and tell the user its number. Put `Closes #N` in the pull request description: the required `linked-issue` check fails without it. A pull request that only changes files in `docs/` needs no issue, and it isn't deployed or tested.
 
 ### Triage labels
 
-The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `~/Code/home/docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `~/Code/home/docs/agents/domain.md`.
