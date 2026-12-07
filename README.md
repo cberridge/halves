@@ -98,10 +98,18 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
 8. Open the pull request, check that its plan says "No changes", and merge it.
 
 ## Backups
-Firestore backs itself up every day and keeps each backup for 14 weeks. Terraform sets this up in [`terraform/project.tf`](terraform/project.tf). Delete protection also stops the live database being deleted by accident.
+Firestore backs itself up every day and keeps each backup for 14 weeks. It also keeps every version of the data for the last 7 days (point-in-time recovery), so a mistake from earlier today can be undone to the minute. Terraform sets both up in [`terraform/project.tf`](terraform/project.tf). Delete protection also stops the live database being deleted by accident.
 
 ### Restoring
 A backup can only be restored into a new database, so restoring never touches the live one. You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in as an owner of the project.
+
+For a mistake in the last 7 days, copy the database as it was just before it, to the minute (UTC), then carry on from step 3:
+```bash
+gcloud firestore databases clone --source-database='projects/halves-27d51/databases/(default)' \
+  --snapshot-time=2026-12-07T10:20:00Z --destination-database=restored
+```
+
+For anything older, use a daily backup:
 
 1. Find the backup you want, and copy its full name:
    ```bash

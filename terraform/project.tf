@@ -81,6 +81,10 @@ resource "google_firestore_database" "default" {
   # prevent_destroy only stops Terraform. This stops the console and CLI too.
   delete_protection_state = "DELETE_PROTECTION_ENABLED"
 
+  # Keeps every version of the data for 7 days, so it can be read or restored as it
+  # was at any minute in that time. See "Backups" in the README.
+  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_ENABLED"
+
   lifecycle {
     prevent_destroy = true
   }
