@@ -64,6 +64,16 @@ describe('starting a Tab', () => {
   test('you must be signed in', async () => {
     await assertFails(setDoc(tabRef(null), { members: [], names: {} }));
   });
+
+  test('your name is text of 1 to 100 characters', async () => {
+    const start = (name) => setDoc(tabRef(ALEX), { members: [ALEX], names: { [ALEX]: name }, createdAt: serverTimestamp() });
+    await assertFails(start(''));
+    await assertFails(start('x'.repeat(101)));
+    await assertFails(start(42));
+    await assertFails(start({ first: 'Alex' }));
+    await assertFails(setDoc(tabRef(ALEX), { members: [ALEX], names: {}, createdAt: serverTimestamp() }));
+    await assertSucceeds(start('x'.repeat(100)));
+  });
 });
 
 describe('reading a Tab', () => {
@@ -116,6 +126,15 @@ describe('joining a Tab', () => {
     await assertFails(updateDoc(tabRef(SAM), { members: arrayUnion(SAM), [`names.${SAM}`]: 'Sam', headerPhoto: 'x' }));
   });
 
+  test('the joiner’s name is text of 1 to 100 characters', async () => {
+    await seedTab([ALEX]);
+    await assertFails(join(SAM, ''));
+    await assertFails(join(SAM, 'x'.repeat(101)));
+    await assertFails(join(SAM, ['Sam']));
+    await assertFails(updateDoc(tabRef(SAM), { members: arrayUnion(SAM) }));
+    await assertSucceeds(join(SAM, 'Sam'));
+  });
+
   test('the person who started it can’t join twice', async () => {
     await seedTab([ALEX]);
     await assertFails(updateDoc(tabRef(ALEX), { members: [ALEX, ALEX] }));
@@ -128,6 +147,15 @@ describe('changing a Tab', () => {
     await assertSucceeds(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: 'Al' }));
     await assertFails(updateDoc(tabRef(ALEX), { [`names.${SAM}`]: 'Samuel' }));
     await assertFails(updateDoc(tabRef(OUTSIDER), { [`names.${OUTSIDER}`]: 'x' }));
+  });
+
+  test('a new name is text of 1 to 100 characters', async () => {
+    await seedTab();
+    await assertFails(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: '' }));
+    await assertFails(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: 'x'.repeat(101) }));
+    await assertFails(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: true }));
+    await assertFails(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: deleteField() }));
+    await assertSucceeds(updateDoc(tabRef(ALEX), { [`names.${ALEX}`]: 'x'.repeat(100) }));
   });
 
   test('members can set the header photo to a file in their own Tab', async () => {
@@ -235,12 +263,61 @@ describe('entries', () => {
     await assertFails(setDoc(entryRef(ALEX), expense({ date: '6/12/2026' })));
   });
 
+  test('the date has a real month and day', async () => {
+    await seedTab();
+    for (const date of ['2026-13-01', '2026-00-10', '2026-12-32', '2026-12-00', '2026-12-6']) {
+      await assertFails(setDoc(entryRef(ALEX), expense({ date })), date);
+    }
+    for (const date of ['2026-01-01', '2026-12-31', '2000-01-01', '2026-02-29']) {
+      await assertSucceeds(setDoc(entryRef(ALEX, date), expense({ date })), date);
+    }
+  });
+
+  test('the split is one the expense sheet makes', async () => {
+    await seedTab();
+    const ok = [
+      { type: 'equal' },
+      { type: 'percent', percent: 60, uid: ALEX },
+      { type: 'percent', percent: 33.3, uid: SAM },
+      { type: 'percent', percent: 0, uid: ALEX },
+      { type: 'percent', percent: 100, uid: ALEX },
+      { type: 'exact', uid: SAM },
+    ];
+    for (const [i, split] of ok.entries()) await assertSucceeds(setDoc(entryRef(ALEX, `e${i}`), expense({ split })), JSON.stringify(split));
+    const bad = [
+      'equal',
+      { type: 'thirds' },
+      { type: 'equal', note: 'x'.repeat(1000) },
+      { type: 'percent', percent: 101, uid: ALEX },
+      { type: 'percent', percent: -1, uid: ALEX },
+      { type: 'percent', percent: '60', uid: ALEX },
+      { type: 'percent', percent: 60 },
+      { type: 'percent', percent: 60, uid: OUTSIDER },
+      { type: 'exact', uid: OUTSIDER },
+      { type: 'exact' },
+      { type: 'exact', uid: ALEX, pence: 500 },
+    ];
+    for (const split of bad) await assertFails(setDoc(entryRef(ALEX), expense({ split })), JSON.stringify(split));
+  });
+
+  test('a payment has no split', async () => {
+    await seedTab();
+    const { split, ...payment } = expense({ kind: 'settlement', paidBy: SAM, shares: { [ALEX]: 1001 } });
+    await assertSucceeds(setDoc(entryRef(SAM), { ...payment, createdBy: SAM }));
+  });
+
   test('an entry is added by the person signed in, at the server’s time', async () => {
     await seedTab();
     await assertFails(setDoc(entryRef(ALEX), expense({ createdBy: SAM })));
     await assertFails(setDoc(entryRef(ALEX), expense({ createdAt: Timestamp.fromDate(new Date('2000-01-01')) })));
     const { createdAt, ...undated } = expense();
     await assertFails(setDoc(entryRef(ALEX), undated));
+  });
+
+  test('a new entry has no updatedAt: only a change sets that', async () => {
+    await seedTab();
+    await assertFails(setDoc(entryRef(ALEX), expense({ updatedAt: Timestamp.fromDate(new Date('2000-01-01')) })));
+    await assertFails(setDoc(entryRef(ALEX), expense({ updatedAt: serverTimestamp() })));
   });
 
   test('a change keeps who added it and when, and is stamped with the server’s time', async () => {
