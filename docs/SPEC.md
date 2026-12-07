@@ -68,6 +68,17 @@ v1 was never used for real, so there were no users to migrate. Items 1 to 3 were
 **Notifications**: "Notify my partner when I add an expense over £20, using Firebase Cloud Messaging web push. (Note: on iPhone this only works when the app is installed to the home screen.)"
 **Name changes**: "Let each person change their display name from Settings, updating both their Auth profile and `households/{id}.names`."
 
+Later (#123), notifications became one on/off for every transaction, on by default:
+- **Every expense and every payment notifies** the other person, whatever the amount. For example, "Sam paid you £40.00".
+- **Settings has one switch:** "Notify me when Sam adds something".
+- **The Tab asks once.** A browser can't show notifications until the person allows them from a tap. So once a partner has joined, the Tab shows "Get a notification when Sam adds something?" with **Turn on** and **Not now**.
+  - "Not now", or turning the switch off, hides the offer for good on that phone.
+  - The offer isn't shown where notifications are on already, are blocked, or can't work, such as on an iPhone before Halves is added to the Home Screen.
+
+## v4
+**Change email** Add capability for a user to change their own email.
+** Make the first user in a pair the administrator. Add a feature to allow the administrator to delete the whole thing for the pair (including all transactions and their login details etc.)**
+
 ## Non-goals (for now)
 - More than two people per tab, or multiple tabs per person
 - Multiple currencies

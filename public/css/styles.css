@@ -191,7 +191,7 @@ input:focus-visible, .money-input:focus-within { outline: 2px solid var(--accent
 .balance-amount { font-size: 2.6rem; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .balance-amount.settled { color: var(--owed); }
 .balance .btn { margin-top: 10px; }
-.invite { margin-top: 14px; }
+.invite, .notify-prompt { margin-top: 14px; }
 .code {
   display: block; padding: 12px; border-radius: 10px; background: var(--surface-2);
   text-align: center; font-size: 1rem; user-select: all; word-break: break-all;

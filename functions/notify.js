@@ -1,9 +1,6 @@
-// Notifies the other person in a Tab when someone adds an expense over £20 (#88).
+// Notifies the other person in a Tab when someone adds an expense or a payment (#88, #123).
 // index.js runs this when an entry is created. It talks to Firestore and FCM over their REST APIs,
 // through the `fetch` it's given, so the tests can stand in for both.
-
-/** Expenses must be more than this, in pence, to notify. */
-export const THRESHOLD = 2000;
 
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 
@@ -27,11 +24,16 @@ export const fromFields = (fields = {}) => Object.fromEntries(Object.entries(fie
  * @returns {{ uid: string, title: string, body: string } | null}
  */
 export function pushFor(entry, household) {
-  if (entry.kind !== 'expense' || !(entry.amount > THRESHOLD)) return null;
+  if (entry.kind !== 'expense' && entry.kind !== 'settlement') return null;
   const uid = household.members?.find((m) => m !== entry.createdBy);
   if (!uid || household.members.length !== 2) return null;
   const who = household.names?.[entry.createdBy] || 'Your partner';
-  return { uid, title: 'Halves', body: `${who} added ${entry.description}: ${gbp.format(entry.amount / 100)}` };
+  const amount = gbp.format(entry.amount / 100);
+  let body = `${who} added ${entry.description}: ${amount}`;
+  if (entry.kind === 'settlement') {
+    body = entry.paidBy === entry.createdBy ? `${who} paid you ${amount}` : `${who} recorded that you paid them ${amount}`;
+  }
+  return { uid, title: 'Halves', body };
 }
 
 /** "households/abc/entries/xyz" from a Firestore CloudEvent. */
