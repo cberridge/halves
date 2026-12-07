@@ -98,10 +98,18 @@ CI can't sign in until Terraform has created its identity, so the first apply ru
 8. Open the pull request, check that its plan says "No changes", and merge it.
 
 ## Backups
-Firestore backs itself up every day and keeps each backup for 14 weeks. Terraform sets this up in [`terraform/project.tf`](terraform/project.tf). Delete protection also stops the live database being deleted by accident.
+Firestore backs itself up every day and keeps each backup for 14 weeks. It also keeps every version of the data for the last 7 days (point-in-time recovery), so a mistake from earlier today can be undone to the minute. Terraform sets both up in [`terraform/project.tf`](terraform/project.tf). Delete protection also stops the live database being deleted by accident.
 
 ### Restoring
 A backup can only be restored into a new database, so restoring never touches the live one. You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in as an owner of the project.
+
+For a mistake in the last 7 days, copy the database as it was just before it, to the minute (UTC), then carry on from step 3:
+```bash
+gcloud firestore databases clone --source-database='projects/halves-27d51/databases/(default)' \
+  --snapshot-time=2026-12-07T10:20:00Z --destination-database=restored
+```
+
+For anything older, use a daily backup:
 
 1. Find the backup you want, and copy its full name:
    ```bash
@@ -135,6 +143,36 @@ A backup can only be restored into a new database, so restoring never touches th
   ```
   It contains emails and password hashes. Keep it somewhere private, **never in this repo, which is public**.
 - **Losing the Google Cloud project or account.** The backups live in the same project. For a copy elsewhere, use **Export as CSV** in the app's menu. The app can't import it, but it has enough to work out the balance.
+
+## Rolling back
+The normal way to undo a change is to revert its pull request. Merging the revert goes through the same checks as any change, and Terraform and the deploy put things back. When something is broken right now and that's too slow, undo it by hand first, then revert anyway, so the repo matches what's live again. You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in as an owner of the project.
+
+### The site
+Put the previous version back on live. Either:
+- In the Firebase console, go to **Hosting → Release history**, open the menu of the release you want and choose **Rollback**.
+- Or list the recent releases, newest first, and copy the version you want back to live:
+  ```bash
+  node scripts/rollback.js releases
+  npx firebase-tools hosting:clone halves-27d51@<version> halves-27d51:live --project halves-27d51
+  ```
+
+Phones pick up the older version the same way they pick up a new one: its `sw.js` has a different `VERSION`, so the service worker installs it. The next merge to `main` deploys over it, so revert the bad change before anything else merges.
+
+### Firestore or Storage rules
+Rules go live as soon as their pull request merges, and a revert waits for the `human-approved` label. Terraform deletes each old ruleset once a newer one is live, so going back means uploading the old file again and making it live, as `terraform/rules.tf` does. The script does that from any commit:
+```bash
+node scripts/rollback.js rules <last good commit> firestore --dry-run   # only checks that it compiles
+node scripts/rollback.js rules <last good commit> firestore             # or: storage
+```
+Then open the revert pull request. When it merges, Terraform uploads the reverted file and makes it live, which leaves things as they are, and Terraform's state matches again. The ruleset made by hand stays behind, unused; that does no harm.
+
+### The notify-partner function
+If it misbehaves, send its traffic back to the previous revision (a Cloud Function is a Cloud Run service underneath):
+```bash
+gcloud run revisions list --service notify-partner --region europe-west1
+gcloud run services update-traffic notify-partner --region europe-west1 --to-revisions=<revision>=100
+```
+Nothing else depends on it: while it's broken, people just aren't notified. Once the revert has merged and Terraform has deployed it, send traffic to the newest revision again with `--to-latest`.
 
 ## Test accounts
 The automated browser tests sign in as two test users, who share a test Tab in the real Firebase project. The Firestore rules stop any Tab from seeing another, so test data can't touch real Tabs.
@@ -189,9 +227,10 @@ public/                  The site: Hosting deploys this folder and nothing else
   js/entries.js          The order entries are listed in, and what each means for you (unit tested)
   js/expense-form.js     Turns the expense sheet's values into an entry (unit tested)
   js/csv.js              Export as CSV (unit tested)
-  js/firebase-backend.js Auth and Firestore (SDK loaded from Google's CDN)
+  js/firebase-backend.js Auth and Firestore
   js/demo-backend.js     In-memory fake backend, used with ?demo
   js/config.js           Your Firebase config
+  vendor/firebasejs/     The Firebase SDK, copied from Google's CDN by `npm run vendor:firebase` (only the version in FB_VERSION)
   sw.js                  Service worker (offline app shell)
   icons/, manifest.webmanifest
 firestore.rules          Security rules, published by Terraform on merge

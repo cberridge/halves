@@ -20,7 +20,7 @@ Halves is a two-person bill-splitting PWA. It's plain HTML, CSS and ES modules w
 - **The Content-Security-Policy is in `firebase.json`.** No inline scripts, styles or event handlers. To load from or connect to a new origin, add it there. The browser tests fail on any CSP violation.
 - **The site is `public/`.** Hosting deploys only that folder, so everything the browser loads lives there, and nothing else does.
 - **Add new shell files to `SHELL` in `public/sw.js`.** Leave `VERSION` there alone: the deploy sets it from the commit, so every release reaches phones.
-- Firebase SDK version is pinned in `firebase-backend.js` (`FB_VERSION`). Upgrade it deliberately and test sign-in, offline add, and sync.
+- The Firebase SDK is served from `public/vendor/firebasejs/<FB_VERSION>/`, never from Google's CDN. To upgrade, change `FB_VERSION` in `firebase-backend.js` and the `vendor/` paths in `SHELL` in `sw.js`, run `npm run vendor:firebase`, commit the result, and test sign-in, offline add, and sync.
 - Keep the UI mobile-first: 48px minimum tap targets, 16px inputs (stops iOS zooming), and safe-area insets. Check light and dark mode.
 - UK English in UI copy, GBP, `en-GB` dates.
 

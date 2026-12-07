@@ -125,7 +125,7 @@ function authView() {
       <div class="brand"><img src="icons/icon.svg" alt="" width="64" height="64"><h1>Halves</h1></div>
       <p class="muted">Split bills between two, without the spreadsheet.</p>
       <form id="auth-form" class="card stack" novalidate>
-        ${signup ? `<label class="field"><span>Your first name</span><input name="name" autocomplete="given-name" required></label>` : ''}
+        ${signup ? `<label class="field"><span>Your first name</span><input name="name" maxlength="40" autocomplete="given-name" required></label>` : ''}
         <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
         <label class="field"><span>Password</span><input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="6" required></label>
         <p class="error" id="auth-error" role="alert"></p>
