@@ -9,6 +9,9 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function household(hid) { return get(/databases/$(database)/documents/households/$(hid)).data; }
     function isMember(hid) { return signedIn() && request.auth.uid in household(hid).members; }
+    // The app allows 40 characters; this leaves room for a name taken from an email address.
+    function validName(n) { return n is string && n.size() >= 1 && n.size() <= 100; }
+    function ownName() { return request.resource.data.names.get(request.auth.uid, null); }
 
     match /households/{hid} {
       // get by ID = following an invite, so anyone signed in can read a Tab that's waiting for its
@@ -20,7 +23,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.members == [request.auth.uid]
         && request.resource.data.keys().hasOnly(['members', 'names', 'createdAt'])
-        && request.resource.data.names.keys().hasOnly([request.auth.uid]);
+        && request.resource.data.names.keys().hasOnly([request.auth.uid])
+        && validName(ownName());
 
       // Joining: a second person adds only themselves and their own name.
       allow update: if signedIn()
@@ -28,12 +32,14 @@ service cloud.firestore {
         && !(request.auth.uid in resource.data.members)
         && request.resource.data.members == resource.data.members.concat([request.auth.uid])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names'])
-        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid])
+        && validName(ownName());
 
       // Members may change their own display name.
       allow update: if isMember(hid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['names'])
-        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid])
+        && validName(ownName());
 
       // Members may set or clear the Tab's header photo, the path of a file in Storage (see storage.rules).
       allow update: if isMember(hid)
@@ -62,7 +68,8 @@ service cloud.firestore {
         // Who added an entry, and when (the server's time), are set once and never change.
         allow create: if isMember(hid) && validEntry(household(hid).members, request.resource.data)
           && request.resource.data.createdBy == request.auth.uid
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          && !('updatedAt' in request.resource.data);
         allow update: if isMember(hid) && validEntry(household(hid).members, request.resource.data)
           && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
           && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
@@ -78,11 +85,23 @@ service cloud.firestore {
         && d.description is string && d.description.size() > 0 && d.description.size() <= 120
         && d.amount is int && d.amount > 0 && d.amount <= 10000000
         && d.paidBy in members
-        && d.date is string && d.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && d.date is string && d.date.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$')
+        && (!('split' in d) || validSplit(members, d.split))
         && d.shares is map && d.shares.keys().hasOnly(members)
         && d.shares.get(members[0], 0) is int && d.shares.get(members[1], 0) is int
         && d.shares.get(members[0], 0) >= 0 && d.shares.get(members[1], 0) >= 0
         && d.shares.get(members[0], 0) + d.shares.get(members[1], 0) == d.amount;
+    }
+
+    // How an expense was split, as the expense sheet records it. The shares are what count; this is
+    // only so the sheet can show the split again. Payments have none.
+    function validSplit(members, s) {
+      return s is map && (
+        (s.keys().hasOnly(['type']) && s.get('type', null) == 'equal')
+        || (s.keys().hasOnly(['type', 'percent', 'uid']) && s.get('type', null) == 'percent'
+          && s.get('percent', null) is number && s.get('percent', -1) >= 0 && s.get('percent', 101) <= 100
+          && s.get('uid', null) in members)
+        || (s.keys().hasOnly(['type', 'uid']) && s.get('type', null) == 'exact' && s.get('uid', null) in members));
     }
   }
 }
