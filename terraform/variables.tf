@@ -9,6 +9,17 @@ variable "billing_account" {
   }
 }
 
+variable "alert_email" {
+  description = "Where monitoring alerts go (terraform/monitoring.tf). Comes from TF_VAR_alert_email: this repo is public, so don't commit it."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "Use a plain email address."
+  }
+}
+
 locals {
   project_id = "halves-27d51"
   region     = "europe-west2"

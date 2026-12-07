@@ -16,6 +16,7 @@ env:
   TF_INPUT: 'false'
   # A secret so that GitHub masks it in these public logs.
   TF_VAR_billing_account: ${{ secrets.GCP_BILLING_ACCOUNT }}
+  TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
   WIF_PROVIDER: projects/110183822196/locations/global/workloadIdentityPools/github/providers/github
 
 defaults:
