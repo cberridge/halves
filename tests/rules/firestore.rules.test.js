@@ -4,7 +4,7 @@ import { after, afterEach, before, describe, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
   Timestamp, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc,
-  updateDoc, where,
+  updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
 const ALEX = 'alex';
@@ -379,5 +379,58 @@ describe('devices for notifications', () => {
     await seedTab();
     await setDoc(tokenRef(ALEX), device(ALEX));
     await assertSucceeds(getDocs(query(collection(db(ALEX), 'households', HID, 'pushTokens'), where('uid', '==', ALEX))));
+  });
+});
+
+describe('which Tab you’re in', () => {
+  const userRef = (uid, of = uid) => doc(db(uid), 'users', of);
+
+  test('you can say which Tab you’re in, if you are in it', async () => {
+    await seedTab();
+    await assertSucceeds(setDoc(userRef(ALEX), { household: HID }));
+    await assertSucceeds(getDoc(userRef(ALEX)));
+  });
+
+  test('in the same batch as starting a Tab', async () => {
+    const fs = db(ALEX);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, 'households', 'new'), { members: [ALEX], names: { [ALEX]: 'Alex' }, createdAt: serverTimestamp() });
+    batch.set(doc(fs, 'users', ALEX), { household: 'new' });
+    await assertSucceeds(batch.commit());
+  });
+
+  test('in the same batch as joining one', async () => {
+    await seedTab([ALEX]);
+    const fs = db(SAM);
+    const batch = writeBatch(fs);
+    batch.update(doc(fs, 'households', HID), { members: arrayUnion(SAM), [`names.${SAM}`]: 'Sam' });
+    batch.set(doc(fs, 'users', SAM), { household: HID });
+    await assertSucceeds(batch.commit());
+  });
+
+  test('not a Tab you aren’t in, or one that doesn’t exist', async () => {
+    await seedTab([ALEX]);
+    await assertFails(setDoc(userRef(SAM), { household: HID }));
+    await assertFails(setDoc(userRef(ALEX), { household: 'nowhere' }));
+  });
+
+  test('not for someone else, and nobody else can read yours', async () => {
+    await seedTab();
+    await assertFails(setDoc(userRef(ALEX, SAM), { household: HID }));
+    await seed(`users/${SAM}`, { household: HID });
+    await assertFails(getDoc(userRef(ALEX, SAM)));
+    await assertFails(getDoc(userRef(OUTSIDER, SAM)));
+  });
+
+  test('only the household field, as text', async () => {
+    await seedTab();
+    await assertFails(setDoc(userRef(ALEX), { household: HID, admin: true }));
+    await assertFails(setDoc(userRef(ALEX), { household: 42 }));
+    await assertFails(setDoc(userRef(ALEX), {}));
+  });
+
+  test('starting and joining Tabs still work without it', async () => {
+    await assertSucceeds(setDoc(tabRef(ALEX), { members: [ALEX], names: { [ALEX]: 'Alex' }, createdAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(tabRef(SAM), { members: arrayUnion(SAM), [`names.${SAM}`]: 'Sam' }));
   });
 });

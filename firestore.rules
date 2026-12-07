@@ -77,6 +77,17 @@ service cloud.firestore {
       }
     }
 
+    // Which Tab each person is in (#97), so that one day the rules can refuse a second. The app writes it
+    // in the same batch as starting or joining a Tab, and for people already in one. Step 1 of 3: nothing
+    // requires it yet.
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['household'])
+        && request.resource.data.household is string
+        && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(request.resource.data.household)).data.members;
+    }
+
     // Amount in integer pence; shares cover both members and add up to the amount.
     function validEntry(members, d) {
       return members.size() == 2
