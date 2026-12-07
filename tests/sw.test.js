@@ -25,7 +25,7 @@ test('every SDK file firebase-backend.js imports is vendored, and imports only i
 
 test('the service worker keeps the SDK files the app needs to start, at that version', async () => {
   const sdk = shell.filter((path) => path.startsWith('./vendor/'));
-  assert.deepEqual(sdk.sort(), ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js']
+  assert.deepEqual(sdk.sort(), ['firebase-app-check.js', 'firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js']
     .map((file) => `./vendor/firebasejs/${version}/${file}`));
 });
 

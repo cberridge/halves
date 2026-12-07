@@ -5,7 +5,8 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 
 // Every SDK file firebase-backend.js imports. firebase-app.js must be one: the others import it.
-export const FILES = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js', 'firebase-storage.js', 'firebase-messaging.js'];
+export const FILES = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js', 'firebase-storage.js', 'firebase-messaging.js',
+  'firebase-app-check.js'];
 
 const root = new URL('../public/', import.meta.url);
 const backend = await readFile(new URL('js/firebase-backend.js', root), 'utf8');

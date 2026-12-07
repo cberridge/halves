@@ -1,7 +1,7 @@
 // Firebase implementation of the backend interface (see demo-backend.js for the same API in memory).
 // The Firebase SDK is served from public/vendor, copied there from Google's CDN by `npm run vendor:firebase`,
 // so no other site's scripts can run here. To upgrade, change FB_VERSION and run that.
-import { emulators, firebaseConfig, useEmulators } from './config.js';
+import { appCheck, emulators, firebaseConfig, useEmulators } from './config.js';
 
 const FB_VERSION = '13.4.0';
 const SDK = `../vendor/firebasejs/${FB_VERSION}`;
@@ -18,6 +18,13 @@ const {
 } = await import(`${SDK}/firebase-firestore.js`);
 
 const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: emulators.projectId } : firebaseConfig);
+// App Check proves to Firebase that requests come from this app (#94). Only on the live site: the reCAPTCHA key
+// allows no other address, so previews, localhost and the emulators go without, as they can while it's unenforced.
+// It has to start before Auth and Firestore make any request.
+if (!useEmulators && location.hostname === appCheck.host) {
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`${SDK}/firebase-app-check.js`);
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheck.siteKey), isTokenAutoRefreshEnabled: true });
+}
 const auth = getAuth(app);
 // Persistent cache = works offline; writes queue and sync when back online.
 const db = initializeFirestore(app, {

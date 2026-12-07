@@ -4,9 +4,8 @@
 # would be locked out. Enforce once the App Check page in the Firebase console
 # shows nearly every request as verified, by setting enforcement_mode below.
 #
-# apikeys.googleapis.com is turned on here so that the browser API key can be
-# imported and narrowed in the next change: Terraform can't read the key
-# before the API is on.
+# Also narrows the browser API key, which is public (public/js/config.js), to
+# the APIs the app and the test scripts call.
 
 resource "google_project_service" "app_check" {
   for_each = toset([
@@ -62,4 +61,44 @@ resource "google_firebase_app_check_service_config" "services" {
 # The site key is public: the app sends it to reCAPTCHA. It goes in public/js/config.js.
 output "app_check_site_key" {
   value = google_recaptcha_enterprise_key.web.name
+}
+
+# ---------- The browser API key ----------
+
+import {
+  to = google_apikeys_key.browser
+  id = "projects/${local.project_id}/locations/global/keys/204ccba7-bb32-4ac5-8aa6-3ba482b605fb"
+}
+
+# Firebase made this key with 27 APIs allowed. Scanners have tried it against
+# Maps, Places, Pub/Sub, IAM and Logging (all refused). It now allows only what
+# the app and scripts/firebase-rest.js call. No website restriction: the test
+# scripts call it from Node, and a Referer header is easy to fake anyway.
+resource "google_apikeys_key" "browser" {
+  project      = google_project.halves.project_id
+  name         = "204ccba7-bb32-4ac5-8aa6-3ba482b605fb"
+  display_name = "Browser key (auto created by Firebase)"
+
+  restrictions {
+    dynamic "api_targets" {
+      for_each = toset([
+        "fcmregistrations.googleapis.com",      # notifications
+        "firebaseappcheck.googleapis.com",      # App Check tokens
+        "firebaseinstallations.googleapis.com", # notifications
+        "firebasestorage.googleapis.com",       # header photos
+        "firestore.googleapis.com",
+        "identitytoolkit.googleapis.com", # sign-in
+        "securetoken.googleapis.com",     # staying signed in
+      ])
+      content {
+        service = api_targets.value
+      }
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  depends_on = [google_project_service.app_check]
 }

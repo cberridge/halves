@@ -9,6 +9,10 @@ export const firebaseConfig = {
   appId: "1:110183822196:web:2ae12934cce8bebd03f221"
 };
 
+// App Check (#94): the reCAPTCHA Enterprise site key Terraform made (terraform/app-check.tf, output
+// app_check_site_key). Public, like the rest of this file. The key only works at the live address.
+export const appCheck = { siteKey: '6Ld_LkEuAAAAAPSCCIizXk1wqVHhZ9QNC_vYr-gP', host: 'halves-27d51.web.app' };
+
 export const isConfigured = !Object.values(firebaseConfig).some((v) => String(v).includes('REPLACE_ME'));
 
 // The Firebase emulators, for the browser tests (`npm run test:e2e:emulator`). The app uses them when

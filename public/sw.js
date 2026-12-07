@@ -20,9 +20,11 @@ const SHELL = [
   './js/firebase-backend.js',
   // The Firebase SDK, which scripts/vendor-firebase.js copies in. Keep the version in step with FB_VERSION in
   // firebase-backend.js (tests/sw.test.js checks). Storage and messaging load only when they're used.
+  // App Check starts with the app on the live site.
   './vendor/firebasejs/13.4.0/firebase-app.js',
   './vendor/firebasejs/13.4.0/firebase-auth.js',
   './vendor/firebasejs/13.4.0/firebase-firestore.js',
+  './vendor/firebasejs/13.4.0/firebase-app-check.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
