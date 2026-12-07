@@ -37,7 +37,10 @@ test('signing out clears this phone’s copy of the Tab', async ({ page, demo, t
   await page.evaluate(() => localStorage.setItem('headerPhotoUrl:tabs/x/header-1.jpg', 'https://example.invalid/photo'));
   await expect.poll(() => storedOnPhone(page)).toContain(description);
 
+  // Sign-out clears the phone, then reloads. "Sign in" can show before that, so wait for the reload.
+  const reloaded = page.waitForEvent('load');
   await signOut(page);
+  await reloaded;
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   const left = await storedOnPhone(page);
   expect(left).not.toContain(description);
