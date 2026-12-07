@@ -144,6 +144,36 @@ For anything older, use a daily backup:
   It contains emails and password hashes. Keep it somewhere private, **never in this repo, which is public**.
 - **Losing the Google Cloud project or account.** The backups live in the same project. For a copy elsewhere, use **Export as CSV** in the app's menu. The app can't import it, but it has enough to work out the balance.
 
+## Rolling back
+The normal way to undo a change is to revert its pull request. Merging the revert goes through the same checks as any change, and Terraform and the deploy put things back. When something is broken right now and that's too slow, undo it by hand first, then revert anyway, so the repo matches what's live again. You need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in as an owner of the project.
+
+### The site
+Put the previous version back on live. Either:
+- In the Firebase console, go to **Hosting → Release history**, open the menu of the release you want and choose **Rollback**.
+- Or list the recent releases, newest first, and copy the version you want back to live:
+  ```bash
+  node scripts/rollback.js releases
+  npx firebase-tools hosting:clone halves-27d51@<version> halves-27d51:live --project halves-27d51
+  ```
+
+Phones pick up the older version the same way they pick up a new one: its `sw.js` has a different `VERSION`, so the service worker installs it. The next merge to `main` deploys over it, so revert the bad change before anything else merges.
+
+### Firestore or Storage rules
+Rules go live as soon as their pull request merges, and a revert waits for the `human-approved` label. Terraform deletes each old ruleset once a newer one is live, so going back means uploading the old file again and making it live, as `terraform/rules.tf` does. The script does that from any commit:
+```bash
+node scripts/rollback.js rules <last good commit> firestore --dry-run   # only checks that it compiles
+node scripts/rollback.js rules <last good commit> firestore             # or: storage
+```
+Then open the revert pull request. When it merges, Terraform uploads the reverted file and makes it live, which leaves things as they are, and Terraform's state matches again. The ruleset made by hand stays behind, unused; that does no harm.
+
+### The notify-partner function
+If it misbehaves, send its traffic back to the previous revision (a Cloud Function is a Cloud Run service underneath):
+```bash
+gcloud run revisions list --service notify-partner --region europe-west1
+gcloud run services update-traffic notify-partner --region europe-west1 --to-revisions=<revision>=100
+```
+Nothing else depends on it: while it's broken, people just aren't notified. Once the revert has merged and Terraform has deployed it, send traffic to the newest revision again with `--to-latest`.
+
 ## Test accounts
 The automated browser tests sign in as two test users, who share a test Tab in the real Firebase project. The Firestore rules stop any Tab from seeing another, so test data can't touch real Tabs.
 
