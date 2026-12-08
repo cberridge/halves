@@ -32,6 +32,8 @@ export async function signUp(name) { user = { ...me, name }; authSubs.forEach((c
 export async function signIn() { user = me; authSubs.forEach((cb) => cb(user)); return user; }
 export async function signOut() { user = null; authSubs.forEach((cb) => cb(null)); }
 export async function resetPassword() {}
+// The demo has no email to send, so it pretends the link has gone.
+export async function changeEmail() {}
 export function watchHousehold(uid, cb) { hhSubs.add(cb); setTimeout(() => cb(household), 0); return () => hhSubs.delete(cb); }
 // Once the demo's Tab is deleted, starting one gives you a Tab of your own, and joining brings Sam back.
 export async function createHousehold() {

@@ -9,7 +9,8 @@ const SDK = `../vendor/firebasejs/${FB_VERSION}`;
 const { initializeApp } = await import(`${SDK}/firebase-app.js`);
 const {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signOut: fbSignOut, updateProfile, sendPasswordResetEmail,
+  signOut: fbSignOut, updateProfile, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
+  verifyBeforeUpdateEmail,
 } = await import(`${SDK}/firebase-auth.js`);
 const {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
@@ -80,6 +81,17 @@ async function forgetThisPhone() {
   await clearIndexedDbPersistence(db).catch(() => {});
 }
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
+
+/**
+ * Starts changing the email the signed-in person signs in with (#138). Firebase asks for a recent sign-in, so it
+ * checks the password first. It then emails a link to the new address, and the email changes only once that's
+ * clicked. Email enumeration protection refuses a straight updateEmail.
+ */
+export async function changeEmail(currentPassword, newEmail) {
+  const user = auth.currentUser;
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+  await verifyBeforeUpdateEmail(user, newEmail);
+}
 
 /**
  * Calls cb(household|null) whenever the user's household changes (e.g. partner joins).

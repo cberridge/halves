@@ -131,6 +131,21 @@
     </form>
   </dialog>
 
+  <!-- Settings → Change email. Once the link is sent, .sent swaps the fields for what happens next. -->
+  <dialog id="email-sheet" class="sheet" aria-labelledby="email-title">
+    <form id="email-form" novalidate>
+      <header class="sheet-head">
+        <button type="button" class="link" data-close><span class="when-editing">Cancel</span><span class="when-sent">Done</span></button>
+        <h2 id="email-title">Change email</h2>
+        <button type="submit" class="link strong when-editing">Save</button>
+      </header>
+      <!-- Filled in only while the sheet is open, so its fields never clash with the sign-in form's. -->
+      <div class="when-editing" id="email-fields"></div>
+      <p class="when-sent" id="email-sent" role="status"></p>
+      <p class="error" id="email-error" role="alert"></p>
+    </form>
+  </dialog>
+
   <!-- Settings → Delete all entries asks first -->
   <dialog id="clear-sheet" class="sheet" aria-labelledby="clear-title">
     <div>

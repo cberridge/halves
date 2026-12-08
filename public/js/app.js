@@ -421,6 +421,7 @@ function openMenu() {
     <div class="stack">
       <p>Signed in as <strong>${esc(myName())}</strong><br><span class="muted small">${esc(state.user.email)}</span></p>
       <button class="btn secondary wide" data-action="change-name">Change name</button>
+      <button class="btn secondary wide" data-action="change-email">Change email</button>
       <p>Sharing with <strong>${partner ? esc(nameOf(partner)) : 'nobody yet'}</strong></p>
       ${partner ? '' : `<button class="btn wide" data-action="share-invite">Share invite link</button>`}
       ${notifySetting(partner)}
@@ -473,6 +474,58 @@ $('#name-form').addEventListener('submit', async (ev) => {
     err.textContent = friendlyError(e);
   } finally {
     save.disabled = false;
+  }
+});
+
+// ---------- Change email ----------
+const emailSheet = $('#email-sheet');
+const emailForm = $('#email-form');
+const looksLikeEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+function openChangeEmail() {
+  if (!navigator.onLine) return toast('You need to be online to change your email');
+  $('#email-fields').innerHTML = `
+    <label class="field">
+      <span>New email</span>
+      <input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>
+    </label>
+    <label class="field">
+      <span>Current password</span>
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <p class="muted small">We’ll email a link to the new address. Your email changes once you click it.</p>`;
+  emailForm.classList.remove('sent');
+  $('#email-error').textContent = '';
+  $('#menu-sheet').close();
+  emailSheet.showModal();
+  setTimeout(() => emailForm.elements.email.focus(), 50);
+}
+
+emailSheet.addEventListener('close', () => { $('#email-fields').innerHTML = ''; });
+
+emailForm.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = emailForm.elements;
+  const email = f.email.value.trim();
+  const current = state.user.email;
+  const err = $('#email-error');
+  if (!looksLikeEmail(email)) return (err.textContent = 'That email address doesn’t look right.');
+  if (email.toLowerCase() === current.toLowerCase()) return (err.textContent = 'That’s already your email.');
+  if (!f.password.value) return (err.textContent = 'Enter your current password.');
+  if (!navigator.onLine) return (err.textContent = 'You need to be online to change your email.');
+  const save = emailForm.querySelector('[type=submit]');
+  save.disabled = true;
+  try {
+    await backend.changeEmail(f.password.value, email);
+    err.textContent = '';
+    $('#email-sent').innerHTML = `Check <strong>${esc(email)}</strong> for a link to confirm the change. Until you click it, sign in with <strong>${esc(current)}</strong>.`;
+    emailForm.classList.add('sent');
+  } catch (e) {
+    const wrongPassword = ['auth/invalid-credential', 'auth/wrong-password'].includes(e?.code);
+    err.textContent = wrongPassword ? 'That password isn’t right.' : friendlyError(e);
+  } finally {
+    save.disabled = false;
+    f.password.value = '';
   }
 });
 
@@ -767,6 +820,7 @@ document.addEventListener('click', async (ev) => {
     case 'clear-entries': return openClear();
     case 'delete-tab': return openDeleteTab();
     case 'change-name': return openChangeName();
+    case 'change-email': return openChangeEmail();
     case 'toggle-push': return togglePush(el);
     case 'notify-on': return notifyOn(el);
     case 'hide-notify-prompt': localStorage.setItem(HIDE_NOTIFY_PROMPT, '1'); return render();

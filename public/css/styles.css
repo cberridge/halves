@@ -86,6 +86,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   box-shadow: var(--shadow);
 }
 .stack > * + * { margin-top: 18px; }
+/* Change email: the form until the link is sent, then what happens next. */
+#email-form .when-sent, #email-form.sent .when-editing { display: none; }
+#email-form.sent .when-sent { display: revert; }
+#email-fields > * + * { margin-top: 18px; }
+#email-form.sent .sheet-head [type=submit] { display: revert; visibility: hidden; }
 /* Settings: deleting the Tab sits apart from everything else. */
 .danger-zone { border-top: 1px solid var(--border); padding-top: 18px; }
 

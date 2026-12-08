@@ -15,9 +15,10 @@ for (const as of ['TEST_USER_A', 'TEST_USER_B']) {
   setup(`${as} signs in`, { tag: '@smoke' }, async ({ page }) => {
     const { email, password } = credentials(as);
     await page.goto('');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    const form = page.locator('#auth-form');
+    await form.getByLabel('Email').fill(email);
+    await form.getByLabel('Password').fill(password);
+    await form.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('button', { name: 'Add expense' })).toBeVisible();
 
     const state = await page.context().storageState({ indexedDB: true });
