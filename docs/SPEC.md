@@ -64,7 +64,7 @@ v1 was never used for real, so there were no users to migrate. Items 1 to 3 were
    - **`main` only accepts tested pull requests.** The `browser-tests` check must pass before a pull request merges. This is a GitHub setting, not code. Branches don't have to be up to date with `main` first: with only a few pull requests at a time, testing again after every merge would cost more than it catches.
    - **Agents merge their own pull requests once `browser-tests` passes.** Merging deploys to live, so the check is what protects it. A pull request that the ticket says a person must approve, such as one that can't be undone, waits for that approval. So does any change to the security rules, Terraform or GitHub Actions, which take effect without the browser tests: the `human-approval` check fails until a person adds the `human-approved` label.
 
-## v3
+## v3 (built)
 **Notifications**: "Notify my partner when I add an expense over £20, using Firebase Cloud Messaging web push. (Note: on iPhone this only works when the app is installed to the home screen.)"
 **Name changes**: "Let each person change their display name from Settings, updating both their Auth profile and `households/{id}.names`."
 
@@ -75,7 +75,7 @@ Later (#123), notifications became one on/off for every transaction, on by defau
   - "Not now", or turning the switch off, hides the offer for good on that phone.
   - The offer isn't shown where notifications are on already, are blocked, or can't work, such as on an iPhone before Halves is added to the Home Screen.
 
-## v4
+## v4 (built)
 **Change email** (#138): Settings has **Change email**, which asks for the new email and the current password. Firebase then emails a link to the new address, and the sign-in email changes only once that link is clicked. Until then, the old email still works. Firebase also emails the old address a way to undo the change. The sheet checks the address looks right, isn't the one you have already, and that you're online. It doesn't say whether the new address has an account, because email enumeration protection is on.
 
 **The administrator can delete the Tab** (#137):
