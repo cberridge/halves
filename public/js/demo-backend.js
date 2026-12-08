@@ -4,7 +4,8 @@
 const me = { uid: 'demo-me', name: 'Alex', email: 'alex@example.com' };
 const partner = { uid: 'demo-partner', name: 'Sam' };
 
-let household = { id: 'DEMO-CODE', members: [me.uid, partner.uid], names: { [me.uid]: me.name, [partner.uid]: partner.name } };
+const demoTab = () => ({ id: 'DEMO-CODE', members: [me.uid, partner.uid], names: { [me.uid]: me.name, [partner.uid]: partner.name } });
+let household = demoTab();
 const today = new Date();
 const iso = (daysAgo) => new Date(today.getTime() - daysAgo * 864e5).toISOString().slice(0, 10);
 const stamp = (daysAgo = 0) => { const ms = Date.now() - daysAgo * 864e5; return { seconds: Math.floor(ms / 1000), nanoseconds: (ms % 1000) * 1e6 }; };
@@ -34,8 +35,17 @@ export async function resetPassword() {}
 // The demo has no email to send, so it pretends the link has gone.
 export async function changeEmail() {}
 export function watchHousehold(uid, cb) { hhSubs.add(cb); setTimeout(() => cb(household), 0); return () => hhSubs.delete(cb); }
-export async function createHousehold() { return household.id; }
-export async function joinHousehold() { return household.id; }
+// Once the demo's Tab is deleted, starting one gives you a Tab of your own, and joining brings Sam back.
+export async function createHousehold() {
+  household ??= { id: 'DEMO-CODE', members: [user.uid], names: { [user.uid]: user.name } };
+  emitHousehold();
+  return household.id;
+}
+export async function joinHousehold() {
+  household ??= demoTab();
+  emitHousehold();
+  return household.id;
+}
 export function watchEntries(hid, cb) { entrySubs.add(cb); setTimeout(emitEntries, 0); return () => entrySubs.delete(cb); }
 
 export async function saveEntry(hid, entry, u) {
@@ -68,7 +78,7 @@ export async function changeName(hh, name) {
 
 // Header photos stay in memory, as object URLs. Like the real thing, changing one needs a connection.
 const photos = new Map();
-const emitHousehold = () => hhSubs.forEach((cb) => cb({ ...household }));
+const emitHousehold = () => hhSubs.forEach((cb) => cb(household && { ...household }));
 const online = () => { if (!navigator.onLine) throw Object.assign(new Error('You appear to be offline.'), { code: 'storage/retry-limit-exceeded' }); };
 
 function forgetPhoto(path) {
@@ -96,6 +106,16 @@ export async function removeHeaderPhoto() {
 export async function headerPhotoUrl(path) {
   if (!photos.has(path)) throw new Error('No such photo');
   return photos.get(path);
+}
+
+export async function deleteTab() {
+  online();
+  forgetPhoto(household.headerPhoto);
+  household = null;
+  entries = [];
+  pushOn = false;
+  emitHousehold();
+  emitEntries();
 }
 
 // Notifications: the demo pretends they're on or off, so Settings can be tried without Firebase.
