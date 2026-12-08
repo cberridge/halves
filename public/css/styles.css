@@ -86,6 +86,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   box-shadow: var(--shadow);
 }
 .stack > * + * { margin-top: 18px; }
+/* Settings: deleting the Tab sits apart from everything else. */
+.danger-zone { border-top: 1px solid var(--border); padding-top: 18px; }
 
 /* Buttons */
 .btn {

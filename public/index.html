@@ -146,6 +146,22 @@
     </div>
   </dialog>
 
+  <!-- Settings → Delete this Tab asks first. Only the Tab's administrator, who started it, sees it. -->
+  <dialog id="delete-tab-sheet" class="sheet" aria-labelledby="delete-tab-title">
+    <div>
+      <header class="sheet-head">
+        <button type="button" class="link" data-close autofocus>Cancel</button>
+        <h2 id="delete-tab-title">Delete this Tab?</h2>
+        <span></span>
+      </header>
+      <div class="stack">
+        <p id="delete-tab-detail"></p>
+        <button type="button" class="btn danger wide" id="confirm-delete-tab">Delete this Tab</button>
+        <p class="error" id="delete-tab-error" role="alert"></p>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Settings → Header photo opens the phone's photo picker (camera or library) through this. -->
   <input type="file" id="photo-input" accept="image/*" hidden>
 

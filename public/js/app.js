@@ -58,6 +58,7 @@ function friendlyError(err) {
     'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
     'auth/network-request-failed': 'You appear to be offline.',
     'permission-denied': 'You don’t have permission to do that.',
+    'unavailable': 'You appear to be offline.',
     'storage/unauthorized': 'You don’t have permission to do that.',
     'storage/retry-limit-exceeded': 'Couldn’t upload the photo. Check your connection and try again.',
     'storage/canceled': 'The upload was cancelled.',
@@ -428,6 +429,7 @@ function openMenu() {
       ${installSetting()}
       ${liveEntries().length ? '<button class="btn danger wide" data-action="clear-entries">Delete all entries</button>' : ''}
       <button class="btn danger wide" data-action="sign-out">Sign out</button>
+      ${adminSetting()}
       ${DEMO ? '<p class="muted small">Demo mode — nothing is saved.</p>' : ''}
     </div>`;
   $('#menu-sheet').showModal();
@@ -495,6 +497,52 @@ function openClear() {
 $('#confirm-clear').addEventListener('click', () => {
   write(backend.deleteEntries(state.household.id, liveEntries()), 'All entries deleted');
   clearSheet.close();
+});
+
+// ---------- Deleting the Tab ----------
+// Whoever started the Tab is its administrator (#137), and only they can delete it, for both people.
+const adminOf = (hh) => hh.members[0];
+
+function adminSetting() {
+  const admin = adminOf(state.household);
+  if (admin !== state.user.uid) {
+    return `<p class="muted small">${esc(nameOf(admin))} started this Tab, so only they can delete it.</p>`;
+  }
+  return `<div class="stack danger-zone">
+      <p class="muted small">You started this Tab, so you’re its administrator.</p>
+      <button class="btn danger wide" data-action="delete-tab">Delete this Tab</button>
+    </div>`;
+}
+
+const deleteTabSheet = $('#delete-tab-sheet');
+
+function openDeleteTab() {
+  const partner = partnerOf(state.household, state.user.uid);
+  $('#delete-tab-detail').innerHTML = partner
+    ? `This deletes the Tab for you and ${esc(nameOf(partner))}: every expense and payment, and the photo. You’ll both keep your accounts. You can’t undo it.`
+    : 'This deletes the Tab: every expense and payment, and the photo. You’ll keep your account. You can’t undo it.';
+  $('#delete-tab-error').textContent = '';
+  $('#menu-sheet').close();
+  deleteTabSheet.showModal();
+}
+
+$('#confirm-delete-tab').addEventListener('click', async (ev) => {
+  const error = $('#delete-tab-error');
+  if (!navigator.onLine) return (error.textContent = 'You need to be online to delete the Tab.');
+  // Unlike other writes, wait for this one: it needs the server, and it should be seen to finish.
+  const button = ev.currentTarget;
+  button.disabled = true;
+  button.textContent = 'Deleting…';
+  try {
+    await backend.deleteTab(state.household);
+    deleteTabSheet.close();
+    toast('Tab deleted');
+  } catch (e) {
+    error.textContent = `Couldn’t delete everything: ${friendlyError(e)} Try again.`;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Delete this Tab';
+  }
 });
 
 // ---------- Notifications ----------
@@ -717,6 +765,7 @@ document.addEventListener('click', async (ev) => {
     case 'choose-photo': return needsConnection() || $('#photo-input').click();
     case 'remove-photo': return removePhoto();
     case 'clear-entries': return openClear();
+    case 'delete-tab': return openDeleteTab();
     case 'change-name': return openChangeName();
     case 'toggle-push': return togglePush(el);
     case 'notify-on': return notifyOn(el);

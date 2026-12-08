@@ -13,7 +13,7 @@ const {
 } = await import(`${SDK}/firebase-auth.js`);
 const {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
+  collection, doc, getDoc, getDocsFromServer, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit,
   serverTimestamp, arrayUnion, deleteField, waitForPendingWrites, writeBatch, terminate, clearIndexedDbPersistence,
 } = await import(`${SDK}/firebase-firestore.js`);
 
@@ -251,6 +251,36 @@ export function deleteEntries(householdId, entries) {
     batches.push(batch.commit().finally(() => forgetDeletes(keys)));
   }
   return Promise.all(batches);
+}
+
+// ---------- Deleting the Tab ----------
+/**
+ * Deletes the Tab and everything in it, for both people (#140). Only its administrator, who started it, may.
+ * Needs a connection: it resolves once the server has deleted the lot. Each step can be repeated, so if it
+ * fails part-way, calling it again finishes the job.
+ */
+export async function deleteTab(household) {
+  const hid = household.id;
+  // Storage's rules check the Tab in Firestore, so the photo goes first.
+  await deletePhoto(household.headerPhoto);
+  // From the server, so nothing is missed, and so this fails straight away offline.
+  const [entries, tokens] = await Promise.all(['entries', 'pushTokens'].map((c) => getDocsFromServer(collection(db, 'households', hid, c))));
+  const refs = [...entries.docs, ...tokens.docs].map((d) => d.ref);
+  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+  // Last, and together: which Tab each person is in, and the Tab itself.
+  const batch = writeBatch(db);
+  household.members.forEach((uid) => batch.delete(userRef(uid)));
+  batch.delete(doc(db, 'households', hid));
+  await batch.commit();
+  const pushKey = pushPrefix() + hid;
+  if (localStorage.getItem(pushKey)) {
+    localStorage.removeItem(pushKey);
+    loadMessaging().then(({ deleteToken, messaging }) => deleteToken(messaging)).catch(() => {});
+  }
 }
 
 // ---------- Header photo ----------

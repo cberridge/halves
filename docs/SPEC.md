@@ -77,7 +77,12 @@ Later (#123), notifications became one on/off for every transaction, on by defau
 
 ## v4
 **Change email** Add capability for a user to change their own email.
-** Make the first user in a pair the administrator. Add a feature to allow the administrator to delete the whole thing for the pair (including all transactions and their login details etc.)**
+
+**The administrator can delete the Tab** (#137):
+- **The administrator is whoever started the Tab.** Settings tells them so. Their partner sees "Alex started this Tab, so only they can delete it."
+- **Delete this Tab** is at the end of the administrator's Settings, apart from everything else. It asks first ("You can't undo it"), with Cancel focused.
+- **It deletes everything in the Tab:** every expense and payment, the header photo, both people's devices for notifications, and the records of which Tab each person is in. **Both people keep their accounts.** Both phones go back to the screen for starting or joining a Tab, the partner's without a refresh. Either person can then start or join another Tab.
+- **It needs a connection.** Offline, it says "You need to be online to delete the Tab" and deletes nothing. If it fails part-way, trying again finishes the job.
 
 ## Non-goals (for now)
 - More than two people per tab, or multiple tabs per person
