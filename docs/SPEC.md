@@ -76,7 +76,7 @@ Later (#123), notifications became one on/off for every transaction, on by defau
   - The offer isn't shown where notifications are on already, are blocked, or can't work, such as on an iPhone before Halves is added to the Home Screen.
 
 ## v4
-**Change email** Add capability for a user to change their own email.
+**Change email** (#138): Settings has **Change email**, which asks for the new email and the current password. Firebase then emails a link to the new address, and the sign-in email changes only once that link is clicked. Until then, the old email still works. Firebase also emails the old address a way to undo the change. The sheet checks the address looks right, isn't the one you have already, and that you're online. It doesn't say whether the new address has an account, because email enumeration protection is on.
 ** Make the first user in a pair the administrator. Add a feature to allow the administrator to delete the whole thing for the pair (including all transactions and their login details etc.)**
 
 ## Non-goals (for now)
