@@ -100,9 +100,79 @@ describe('reading a Tab', () => {
     await assertFails(getDocs(query(collection(db(OUTSIDER), 'households'))));
   });
 
-  test('nobody can delete a Tab', async () => {
+  test('only the person who started it (the administrator) can delete a Tab', async () => {
     await seedTab();
-    await assertFails(deleteDoc(tabRef(ALEX)));
+    await assertFails(deleteDoc(tabRef(SAM)));
+    await assertFails(deleteDoc(tabRef(OUTSIDER)));
+    await assertFails(deleteDoc(tabRef(null)));
+    await assertSucceeds(deleteDoc(tabRef(ALEX)));
+  });
+
+  test('including one their partner hasn’t joined yet', async () => {
+    await seedTab([ALEX]);
+    await assertFails(deleteDoc(tabRef(OUTSIDER)));
+    await assertSucceeds(deleteDoc(tabRef(ALEX)));
+  });
+});
+
+describe('deleting a Tab', () => {
+  const TOKENS = { 'alex-token': ALEX, 'sam-token': SAM };
+  async function seedWhole() {
+    await seedTab();
+    await seed(`households/${HID}/entries/e1`, expense({ createdAt: Timestamp.now() }));
+    for (const [id, uid] of Object.entries(TOKENS)) await seed(`households/${HID}/pushTokens/${id}`, { uid, token: id });
+    for (const uid of [ALEX, SAM]) await seed(`users/${uid}`, { household: HID });
+  }
+
+  test('the administrator can delete everything in it, finishing with one batch', async () => {
+    await seedWhole();
+    const fs = db(ALEX);
+    await assertSucceeds(getDocs(collection(fs, 'households', HID, 'pushTokens')));
+    await assertSucceeds(deleteDoc(doc(fs, 'households', HID, 'entries', 'e1')));
+    const batch = writeBatch(fs);
+    for (const id of Object.keys(TOKENS)) batch.delete(doc(fs, 'households', HID, 'pushTokens', id));
+    for (const uid of [ALEX, SAM]) batch.delete(doc(fs, 'users', uid));
+    batch.delete(doc(fs, 'households', HID));
+    await assertSucceeds(batch.commit());
+  });
+
+  test('the administrator can delete their partner’s devices and record of which Tab they’re in', async () => {
+    await seedWhole();
+    await assertSucceeds(deleteDoc(doc(db(ALEX), 'households', HID, 'pushTokens', 'sam-token')));
+    await assertSucceeds(deleteDoc(doc(db(ALEX), 'users', SAM)));
+  });
+
+  test('even if the partner has no record of which Tab they’re in', async () => {
+    await seedTab();
+    await assertSucceeds(deleteDoc(doc(db(ALEX), 'users', SAM)));
+  });
+
+  test('the partner can’t delete the administrator’s devices, record or the Tab', async () => {
+    await seedWhole();
+    await assertFails(getDocs(collection(db(SAM), 'households', HID, 'pushTokens')));
+    await assertFails(deleteDoc(doc(db(SAM), 'households', HID, 'pushTokens', 'alex-token')));
+    await assertFails(deleteDoc(doc(db(SAM), 'users', ALEX)));
+    await assertFails(deleteDoc(tabRef(SAM)));
+  });
+
+  test('outsiders can delete none of it', async () => {
+    await seedWhole();
+    await assertFails(getDocs(collection(db(OUTSIDER), 'households', HID, 'pushTokens')));
+    await assertFails(deleteDoc(doc(db(OUTSIDER), 'households', HID, 'pushTokens', 'alex-token')));
+    await assertFails(deleteDoc(doc(db(OUTSIDER), 'users', ALEX)));
+    await assertFails(deleteDoc(doc(db(OUTSIDER), 'households', HID, 'entries', 'e1')));
+    await assertFails(deleteDoc(tabRef(OUTSIDER)));
+  });
+
+  test('everyone can delete their own record of which Tab they’re in', async () => {
+    await seedWhole();
+    await assertSucceeds(deleteDoc(doc(db(SAM), 'users', SAM)));
+  });
+
+  test('the administrator of another Tab can’t delete your record', async () => {
+    await seedWhole();
+    await seed('households/other', { members: [OUTSIDER], names: { [OUTSIDER]: 'O' } });
+    await assertFails(deleteDoc(doc(db(OUTSIDER), 'users', SAM)));
   });
 });
 
@@ -360,13 +430,13 @@ describe('devices for notifications', () => {
     await assertFails(setDoc(tokenRef(OUTSIDER), device(OUTSIDER)));
   });
 
-  test('you can’t see or delete your partner’s devices', async () => {
+  test('you can’t see or delete your partner’s devices, unless you’re the administrator', async () => {
     await seedTab();
-    await seed(`households/${HID}/pushTokens/${TOKEN}`, { uid: SAM, token: TOKEN });
-    await assertFails(getDoc(tokenRef(ALEX)));
-    await assertFails(deleteDoc(tokenRef(ALEX)));
-    await assertFails(getDocs(collection(db(ALEX), 'households', HID, 'pushTokens')));
-    await assertSucceeds(deleteDoc(tokenRef(SAM)));
+    await seed(`households/${HID}/pushTokens/${TOKEN}`, { uid: ALEX, token: TOKEN });
+    await assertFails(getDoc(tokenRef(SAM)));
+    await assertFails(deleteDoc(tokenRef(SAM)));
+    await assertFails(getDocs(collection(db(SAM), 'households', HID, 'pushTokens')));
+    await assertSucceeds(deleteDoc(tokenRef(ALEX)));
   });
 
   test('whoever signs in on a browser last takes its device over', async () => {

@@ -9,6 +9,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function household(hid) { return get(/databases/$(database)/documents/households/$(hid)).data; }
     function isMember(hid) { return signedIn() && request.auth.uid in household(hid).members; }
+    // The administrator is whoever started the Tab (#137): the first member.
+    function isAdmin(hid) { return signedIn() && household(hid).members[0] == request.auth.uid; }
     // The app allows 40 characters; this leaves room for a name taken from an email address.
     function validName(n) { return n is string && n.size() >= 1 && n.size() <= 100; }
     function ownName() { return request.resource.data.names.get(request.auth.uid, null); }
@@ -48,13 +50,17 @@ service cloud.firestore {
           || (request.resource.data.headerPhoto is string
             && request.resource.data.headerPhoto.matches('tabs/' + hid + '/header-[0-9]+[.]jpg')));
 
-      allow delete: if false;
+      // Only the administrator may delete the Tab (#139). The app deletes its photo, entries, devices and
+      // both people's users/{uid} docs first, or in the same batch.
+      allow delete: if signedIn() && resource.data.members[0] == request.auth.uid;
 
       // Each device that wants notifications (#88), by its FCM token. The Cloud Function in functions/
       // reads them to notify the other person. A token belongs to one browser, so whoever signed in there
-      // last may take it over; you can only see or delete your own.
+      // last may take it over; you can only see or delete your own. The administrator may see and delete
+      // them all, to delete the Tab (#139).
       match /pushTokens/{tokenId} {
         allow read, delete: if isMember(hid) && resource.data.uid == request.auth.uid;
+        allow read, delete: if isAdmin(hid);
         allow create, update: if isMember(hid)
           && request.resource.data.keys().hasOnly(['uid', 'token', 'updatedAt'])
           && request.resource.data.uid == request.auth.uid
@@ -86,6 +92,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['household'])
         && request.resource.data.household is string
         && request.auth.uid in getAfter(/databases/$(database)/documents/households/$(request.resource.data.household)).data.members;
+      // Deleting a Tab (#139) deletes both people's docs, so its administrator may delete their partner's.
+      // Deleting one that doesn't exist changes nothing, so that's allowed too.
+      allow delete: if signedIn()
+        && (request.auth.uid == uid || resource == null || isAdmin(resource.data.household));
     }
 
     // Amount in integer pence; shares cover both members and add up to the amount.
