@@ -5,6 +5,7 @@ import { entriesCsv } from './csv.js';
 import { fitWithin, tabTitle } from './tab.js';
 import { isConfigured } from './config.js';
 import { browserEnv, pushAvailability } from './push.js';
+import { reporter } from './error-report.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -23,6 +24,16 @@ const state = {
   photoUrl: null, // where to show it from, once known
 };
 let backend;
+
+// ---------- Error reports ----------
+// Errors nobody would otherwise hear about go to the report-error function (#102). The backend sends them only
+// on the live site. The version is the service worker's cache name, halves-<commit>.
+const appVersion = globalThis.caches?.keys().then((keys) => keys.find((k) => k.startsWith('halves-'))).catch(() => undefined)
+  ?? Promise.resolve(undefined);
+const report = reporter((r) => appVersion.then((version) => backend?.reportError({ ...r, ...(version && { version }) })).catch(() => {}));
+const reportError = (err, where) => report(err, { where, path: location.pathname });
+addEventListener('error', (ev) => reportError(ev.error ?? ev.message, 'window.error'));
+addEventListener('unhandledrejection', (ev) => reportError(ev.reason, 'unhandledrejection'));
 let unsubHousehold = () => {};
 let unsubEntries = () => {};
 
@@ -73,7 +84,7 @@ function friendlyError(err) {
 function write(promise, okMsg) {
   let said = !okMsg;
   const say = (msg) => { if (!said) toast(msg); said = true; };
-  promise.then(() => say(okMsg), (err) => { said = true; toast(friendlyError(err)); });
+  promise.then(() => say(okMsg), (err) => { said = true; reportError(err, 'save'); toast(friendlyError(err)); });
   setTimeout(() => say('Saved on this phone. Will sync when you’re back online'), syncGrace());
 }
 
@@ -471,6 +482,7 @@ $('#name-form').addEventListener('submit', async (ev) => {
     render();
     toast('Name changed');
   } catch (e) {
+    reportError(e, 'change-name');
     err.textContent = friendlyError(e);
   } finally {
     save.disabled = false;
@@ -521,6 +533,7 @@ emailForm.addEventListener('submit', async (ev) => {
     $('#email-sent').innerHTML = `Check <strong>${esc(email)}</strong> for a link to confirm the change. Until you click it, sign in with <strong>${esc(current)}</strong>.`;
     emailForm.classList.add('sent');
   } catch (e) {
+    reportError(e, 'change-email');
     const wrongPassword = ['auth/invalid-credential', 'auth/wrong-password'].includes(e?.code);
     err.textContent = wrongPassword ? 'That password isn’t right.' : friendlyError(e);
   } finally {
@@ -591,6 +604,7 @@ $('#confirm-delete-tab').addEventListener('click', async (ev) => {
     deleteTabSheet.close();
     toast('Tab deleted');
   } catch (e) {
+    reportError(e, 'delete-tab');
     error.textContent = `Couldn’t delete everything: ${friendlyError(e)} Try again.`;
   } finally {
     button.disabled = false;
@@ -939,15 +953,16 @@ async function boot() {
       if (hh?.id !== currentHid && !hh?.pending) {
         unsubEntries();
         currentHid = hh?.id || null;
-        if (hh) unsubEntries = backend.watchEntries(hh.id, setEntries, (e) => toast(friendlyError(e)));
+        if (hh) unsubEntries = backend.watchEntries(hh.id, setEntries, (e) => { reportError(e, 'watch-entries'); toast(friendlyError(e)); });
         if (hh) backend.refreshPush(hh).catch(() => {});
       }
       render();
-    }, (e) => toast(friendlyError(e)));
+    }, (e) => { reportError(e, 'watch-household'); toast(friendlyError(e)); });
   });
 }
 
 boot().catch((err) => {
   console.error(err);
+  reportError(err, 'boot');
   $('#app').innerHTML = `<section class="card onboarding"><h1>Couldn’t start</h1><p>${esc(err.message)}</p><p class="muted small">Check your connection and reload.</p></section>`;
 });

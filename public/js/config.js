@@ -13,6 +13,10 @@ export const firebaseConfig = {
 // app_check_site_key). Public, like the rest of this file. The key only works at the live address.
 export const appCheck = { siteKey: '6Ld_LkEuAAAAAPSCCIizXk1wqVHhZ9QNC_vYr-gP', host: 'halves-27d51.web.app' };
 
+// Where the app sends its error reports (#102): the report-error Cloud Function (terraform/functions.tf).
+// Its origin is in connect-src in firebase.json.
+export const reportErrorUrl = 'https://europe-west1-halves-27d51.cloudfunctions.net/report-error';
+
 export const isConfigured = !Object.values(firebaseConfig).some((v) => String(v).includes('REPLACE_ME'));
 
 // The Firebase emulators, for the browser tests (`npm run test:e2e:emulator`). The app uses them when
