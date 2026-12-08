@@ -16,6 +16,8 @@ resource "google_project_service" "functions" {
     "fcm.googleapis.com",
     "fcmregistrations.googleapis.com",
     "firebaseinstallations.googleapis.com",
+    # Groups the errors that report-error logs.
+    "clouderrorreporting.googleapis.com",
   ])
 
   project            = google_project.halves.project_id
@@ -176,4 +178,73 @@ resource "google_cloudfunctions2_function" "notify_partner" {
     google_project_iam_member.notify,
     google_project_iam_member.functions_build,
   ]
+}
+
+# ---------- report-error ----------
+# Takes error reports from the app and logs them, where Error Reporting groups them (#102, #148). Its code
+# is functions/report.js. It's public, so the browser can call it, and accepts only requests that carry a
+# valid App Check token: only the live site gets those.
+
+# What it runs as. It needs no roles: Cloud Run logs whatever it prints.
+resource "google_service_account" "report_error" {
+  project      = google_project.halves.project_id
+  account_id   = "report-error"
+  display_name = "Cloud Function: log the app's errors"
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_cloudfunctions2_function" "report_error" {
+  project     = google_project.halves.project_id
+  name        = "report-error"
+  location    = local.functions_region
+  description = "Logs error reports from the app for Error Reporting"
+
+  build_config {
+    runtime         = "nodejs22"
+    entry_point     = "reportError"
+    service_account = google_service_account.functions_build.id
+
+    source {
+      storage_source {
+        bucket = google_storage_bucket.functions_source.name
+        object = google_storage_bucket_object.functions.name
+      }
+    }
+  }
+
+  service_config {
+    # One instance caps the cost, whatever anyone sends it.
+    min_instance_count    = 0
+    max_instance_count    = 1
+    available_memory      = "256M"
+    timeout_seconds       = 10
+    ingress_settings      = "ALLOW_ALL"
+    service_account_email = google_service_account.report_error.email
+
+    environment_variables = {
+      # What a valid App Check token names: see validAppCheckToken in functions/report.js.
+      PROJECT_NUMBER = google_project.halves.number
+      WEB_APP_ID     = google_firebase_web_app.halves.app_id
+    }
+  }
+
+  depends_on = [
+    google_project_service.functions,
+    google_project_iam_member.functions_build,
+  ]
+}
+
+# Anyone may call it; the function itself refuses requests without a valid App Check token.
+resource "google_cloud_run_v2_service_iam_member" "report_error_public" {
+  project  = google_project.halves.project_id
+  location = local.functions_region
+  name     = google_cloudfunctions2_function.report_error.name
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
+
+output "report_error_url" {
+  description = "Where the app sends its error reports"
+  value       = google_cloudfunctions2_function.report_error.url
 }

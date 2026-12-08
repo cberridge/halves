@@ -129,6 +129,38 @@ resource "google_monitoring_alert_policy" "notify_errors" {
   depends_on = [google_project_service.monitoring]
 }
 
+# ---------- Errors on people's phones ----------
+
+resource "google_monitoring_alert_policy" "app_errors" {
+  project               = google_project.halves.project_id
+  display_name          = "The app reported an error"
+  combiner              = "OR"
+  notification_channels = local.alert_channels
+
+  conditions {
+    display_name = "An error report from a phone"
+
+    condition_matched_log {
+      # Only accepted reports: refusals are logged at WARNING.
+      filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"${google_cloudfunctions2_function.report_error.name}\" AND severity>=ERROR"
+    }
+  }
+
+  # At most one email every 6 hours, however many errors there are.
+  alert_strategy {
+    notification_rate_limit {
+      period = "21600s"
+    }
+    auto_close = "86400s"
+  }
+
+  documentation {
+    content = "Someone's phone hit an error. See Error Reporting in the Google Cloud console, or Cloud Run → report-error → Logs."
+  }
+
+  depends_on = [google_project_service.monitoring]
+}
+
 # ---------- Unusual Firestore activity ----------
 
 locals {
