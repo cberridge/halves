@@ -1,7 +1,7 @@
 // Firebase implementation of the backend interface (see demo-backend.js for the same API in memory).
 // The Firebase SDK is served from public/vendor, copied there from Google's CDN by `npm run vendor:firebase`,
 // so no other site's scripts can run here. To upgrade, change FB_VERSION and run that.
-import { appCheck, emulators, firebaseConfig, useEmulators } from './config.js';
+import { appCheck, emulators, firebaseConfig, reportErrorUrl, useEmulators } from './config.js';
 
 const FB_VERSION = '13.4.0';
 const SDK = `../vendor/firebasejs/${FB_VERSION}`;
@@ -22,9 +22,10 @@ const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: emulato
 // App Check proves to Firebase that requests come from this app (#94). Only on the live site: the reCAPTCHA key
 // allows no other address, so previews, localhost and the emulators go without, as they can while it's unenforced.
 // It has to start before Auth and Firestore make any request.
+let appCheckSdk;
 if (!useEmulators && location.hostname === appCheck.host) {
-  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`${SDK}/firebase-app-check.js`);
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheck.siteKey), isTokenAutoRefreshEnabled: true });
+  const m = await import(`${SDK}/firebase-app-check.js`);
+  appCheckSdk = { ...m, appCheck: m.initializeAppCheck(app, { provider: new m.ReCaptchaEnterpriseProvider(appCheck.siteKey), isTokenAutoRefreshEnabled: true }) };
 }
 const auth = getAuth(app);
 // Persistent cache = works offline; writes queue and sync when back online.
@@ -80,6 +81,23 @@ async function forgetThisPhone() {
   // too, and the cache is cleared the next time someone signs out with only one tab open.
   await clearIndexedDbPersistence(db).catch(() => {});
 }
+/**
+ * Sends an error report (built by error-report.js) to the report-error function, which only accepts requests with
+ * an App Check token. Only the live site has App Check, so elsewhere (previews, localhost, the emulators) it does
+ * nothing.
+ */
+export async function reportError(report) {
+  if (!appCheckSdk) return;
+  const { token } = await appCheckSdk.getToken(appCheckSdk.appCheck, false);
+  // keepalive: the report still goes if the page is closing.
+  await fetch(reportErrorUrl, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', 'X-Firebase-AppCheck': token },
+    body: JSON.stringify(report),
+  });
+}
+
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
 /**

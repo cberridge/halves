@@ -16,6 +16,7 @@ const SHELL = [
   './js/csv.js',
   './js/tab.js',
   './js/push.js',
+  './js/error-report.js',
   './js/config.js',
   './js/firebase-backend.js',
   // The Firebase SDK, which scripts/vendor-firebase.js copies in. Keep the version in step with FB_VERSION in
