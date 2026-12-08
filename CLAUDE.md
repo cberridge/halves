@@ -44,7 +44,7 @@ Mention it in your summary whenever the rules change.
 Preview and live runs sign in as the test users, with credentials from `.env.test` (`npm run seed:test`). They share one test Tab, so don't run two at once, or while GitHub Actions is running them. Start every description a test creates with `uniqueDescription()`, and date every payment `PAYMENT_DATE` (`settleUp()` does), because clean-up only deletes those.
 
 ## Working in parallel
-Agents working at the same time each use their own git worktree (`git worktree add ../halves-<branch> -b <branch> main`), and run `npm ci` in it. Each also uses its own port. Test locally against `?demo` or the emulators, and leave the real backend to GitHub Actions: its runs queue for the one test Tab, but local runs don't, so they break each other. The emulators use fixed ports (9099, 8180, 9199), so only one worktree at a time can run `npm run test:e2e:emulator`.
+Agents working at the same time each use their own git worktree (`git worktree add ~/Code/halves-worktrees/<branch> -b <branch> main`), and run `npm ci` in it. Each also uses its own port. Test locally against `?demo` or the emulators, and leave the real backend to GitHub Actions: its runs queue for the one test Tab, but local runs don't, so they break each other. The emulators use fixed ports (9099, 8180, 9199), so only one worktree at a time can run `npm run test:e2e:emulator`.
 
 ## Agent skills
 
