@@ -14,8 +14,8 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
-    "@playwright/test": "^1.65.2",
-    "firebase": "^13.4.0"
+    "@playwright/test": "^1.66.0",
+    "firebase": "^13.5.1"
   },
   "engines": {
     "node": ">=24.12"
